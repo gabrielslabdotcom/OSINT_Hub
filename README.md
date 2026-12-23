@@ -93,6 +93,8 @@ Copy `.env.example` to `.env`. Empty keys skip that collector.
 
 Scan depth for people/both: `quick` (high-signal subset), `standard` (default), `full` (broader, slower, more noise). Account-existence hits are leads — they can be wrong and are subject to each site’s terms.
 
+Email mode follows redirects from this machine, so landing hosts see your IP address. Hops that lead to private or other non-public addresses are recorded but not requested.
+
 Phishing header checklist: [docs/phishing-playbook.md](docs/phishing-playbook.md).
 
 ## CLI
@@ -143,7 +145,9 @@ Binds `127.0.0.1:8741` by default and rejects non-loopback `Host` headers. A LAN
 | `cd web && npm install && npm run dev` | Vite dev server (proxies `/api` to port 8741) |
 | `cd web && npm run build` | Rebuild static files into `osint_hub/webapp/static/` |
 
-The launch pad lets you pick Domain, People, or Both, streams collector progress, then shows evidence including people OSINT leads when present. LLM analysis stays domain/both-only for now. ⌘K jumps to a recent run.
+Start a Domain, People, Domain and people, or Email investigation and watch each source report in. The finished dossier opens on an overview of top risks and source health, with tabs for the evidence, connections, analysis, worklist, and report. Each tab has its own link. LLM analysis is not available for people-only runs. ⌘K searches past dossiers.
+
+Fonts and scripts are bundled, so the console loads nothing from third parties.
 
 ## Run artifacts
 

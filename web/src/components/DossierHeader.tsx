@@ -1,88 +1,125 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { FileText, ListOrdered, Sparkles, Trash2 } from "lucide-react";
 import { api } from "../api";
-import type { RunSummary } from "../types";
+import type { DossierData } from "../hooks/useDossier";
+import { useHub } from "../hooks/useHub";
+import { formatDateTime, modeLabel, runLabel } from "../lib/format";
+import { Button } from "./ui/Button";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { Menu, type MenuItem } from "./ui/Menu";
 
-function pillTone(status: string): string {
-  if (status === "ok") return "border-ok/40 text-ok";
-  if (status === "skipped") return "border-amber/40 text-amber";
-  if (status === "error") return "border-rust/40 text-rust";
-  return "border-line text-muted";
-}
+export type DossierAction = "report" | "analyze-local" | "analyze-claude" | "targets";
 
-export function DossierHeader({ run }: { run: RunSummary }) {
-  const location = useLocation();
+const BUSY_LABEL: Record<DossierAction, string> = {
+  report: "Writing report",
+  "analyze-local": "Analyzing with Ollama",
+  "analyze-claude": "Analyzing with Claude",
+  targets: "Ranking targets",
+};
+
+export function DossierHeader({
+  data,
+  busy,
+  onAction,
+}: {
+  data: DossierData;
+  busy: DossierAction | null;
+  onAction: (action: DossierAction) => void;
+}) {
+  const { run } = data;
   const navigate = useNavigate();
-  const ops = location.pathname.endsWith("/ops");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { status, refreshRuns } = useHub();
+  const [confirming, setConfirming] = useState(false);
 
-  async function onDelete() {
-    const label = run.target_label ?? run.domain ?? run.run_id;
-    if (!window.confirm(`Permanently delete dossier ${label}?\n${run.run_id}`)) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.deleteRun(run.run_id);
-      navigate("/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete dossier");
-      setBusy(false);
-    }
-  }
+  const has = run.artifacts;
+  const analyzed = has.analysis_local || has.analysis_claude;
+  const ollama = Boolean(status?.llm.local?.reachable);
+  const claude = Boolean(status?.llm.claude?.reachable);
+  const canAnalyze = has.bundle && run.mode !== "people";
+
+  const actions = [
+    { id: "report", label: has.report ? "Regenerate report" : "Generate report", icon: FileText, enabled: has.bundle },
+    {
+      id: "analyze-claude",
+      label: claude ? "Analyze with Claude" : "Claude (not ready)",
+      icon: Sparkles,
+      enabled: canAnalyze && claude,
+    },
+    {
+      id: "analyze-local",
+      label: ollama ? "Analyze with Ollama" : "Ollama (not reachable)",
+      icon: Sparkles,
+      enabled: canAnalyze && ollama,
+    },
+    { id: "targets", label: has.targets ? "Rank targets again" : "Rank targets", icon: ListOrdered, enabled: analyzed },
+  ] as const;
+
+  // The next step this dossier is missing, if it can run now.
+  const nextId: DossierAction | null = !has.report
+    ? "report"
+    : !analyzed
+      ? claude
+        ? "analyze-claude"
+        : "analyze-local"
+      : !has.targets
+        ? "targets"
+        : null;
+  const next = actions.find((action) => action.id === nextId && action.enabled);
+
+  const items: MenuItem[] = [
+    ...actions
+      .filter((action) => action !== next)
+      .map((action) => ({
+        label: action.label,
+        icon: action.icon,
+        disabled: !action.enabled || Boolean(busy),
+        onSelect: () => onAction(action.id),
+      })),
+    { label: "Delete dossier", icon: Trash2, danger: true, disabled: Boolean(busy), onSelect: () => setConfirming(true) },
+  ];
 
   return (
-    <div className="border border-line bg-ink-2/70 px-6 py-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <p className="stamp text-amber">Dossier</p>
-        <nav className="flex gap-2">
-          <Link
-            to={`/runs/${run.run_id}`}
-            className={`border px-3 py-1 text-xs ${
-              ops ? "border-line text-muted hover:text-paper" : "border-amber text-amber"
-            }`}
-          >
-            Evidence
-          </Link>
-          <Link
-            to={`/runs/${run.run_id}/ops`}
-            className={`border px-3 py-1 text-xs ${
-              ops ? "border-amber text-amber" : "border-line text-muted hover:text-paper"
-            }`}
-          >
-            High-value
-          </Link>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void onDelete()}
-            className="border border-line px-3 py-1 text-xs text-muted hover:border-rust/60 hover:text-rust disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {busy ? "Deleting…" : "Delete dossier"}
-          </button>
-        </nav>
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="break-all text-2xl font-semibold tracking-tight">{runLabel(run)}</h1>
+        <p className="mt-1 text-fg-3" title={run.run_id}>
+          {modeLabel(run.mode)}
+          {run.started_at && `, collected ${formatDateTime(run.started_at)}`}
+        </p>
       </div>
-      <h1 className="mt-2 font-mono text-3xl tracking-tight text-paper sm:text-4xl">
-        {run.target_label ?? run.domain ?? run.run_id}
-      </h1>
-      <p className="mt-2 font-mono text-xs text-muted">
-        {(run.mode ?? "domain") + " · "}
-        {run.run_id}
-        {run.started_at ? ` · collected ${run.started_at}` : ""}
-      </p>
-      {error && <p className="mt-2 text-sm text-rust">{error}</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {run.collectors.map((row) => (
-          <span
-            key={row.name}
-            className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${pillTone(row.status)}`}
-            title={row.error ?? undefined}
-          >
-            {row.name} {row.status}
-            {row.records ? ` · ${row.records}` : ""}
-          </span>
-        ))}
+      <div className="flex gap-2">
+        {busy ? (
+          <Button busy>{BUSY_LABEL[busy]}</Button>
+        ) : (
+          next && (
+            <Button variant="primary" icon={next.icon} onClick={() => onAction(next.id)}>
+              {next.label}
+            </Button>
+          )
+        )}
+        <Menu label="Dossier actions" items={items} />
       </div>
-    </div>
+      <ConfirmDialog
+        open={confirming}
+        title="Delete this dossier?"
+        body={
+          <>
+            <p>
+              This permanently deletes <span className="font-medium text-fg">{runLabel(run)}</span> and all of its files
+              from disk. You cannot undo it.
+            </p>
+            <p className="mt-2 break-all font-mono text-xs text-fg-3">{run.run_id}</p>
+          </>
+        }
+        confirmLabel="Delete dossier"
+        onClose={() => setConfirming(false)}
+        onConfirm={async () => {
+          await api.deleteRun(run.run_id);
+          void refreshRuns();
+          navigate("/");
+        }}
+      />
+    </header>
   );
 }

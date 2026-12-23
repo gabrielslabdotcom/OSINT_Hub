@@ -1,122 +1,159 @@
-import type { Bundle } from "../types";
-import { Empty } from "./DnsTable";
+import type { ReactNode } from "react";
+import { formatDate } from "../lib/format";
+import type { Bundle, EmailAuthResults, EmailIncident } from "../types";
 import { Ioc } from "./Ioc";
+import { Badge, type Tone } from "./ui/Badge";
+import { Card, Section } from "./ui/Card";
 
-export function EmailIntel({ bundle }: { bundle: Bundle }) {
-  const incident = bundle.email_incident;
-  if (!incident) {
-    return (
-      <Empty
-        title="No email incident"
-        body="Launch Email mode with pasted headers or an .eml upload to build a phishing attack-path dossier."
-      />
-    );
-  }
+function authTone(result: string | undefined): Tone {
+  if (result === "pass") return "ok";
+  if (result && /fail/.test(result)) return "critical";
+  return "neutral";
+}
 
-  const auth = incident.auth_results ?? {};
+export function AuthBadges({ auth }: { auth: EmailAuthResults | undefined }) {
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {(["spf", "dkim", "dmarc"] as const).map((key) => (
+        <Badge key={key} tone={authTone(auth?.[key])}>
+          {key.toUpperCase()} {auth?.[key] || "unknown"}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
+export function EmailIntel({ bundle, incident }: { bundle: Bundle; incident: EmailIncident }) {
+  const urls = incident.urls ?? [];
+  const chains = bundle.redirect_chains ?? [];
+  const rdap = bundle.rdap ?? [];
+  const ips = incident.sending_ips ?? [];
+  const domains = incident.investigation_domains ?? [];
+  const flags = [
+    incident.lookalike_google && "Imitates Google",
+    incident.has_arc && "Has ARC headers",
+    incident.has_x_google && "Has X-Google headers",
+  ].filter(Boolean) as string[];
+
   return (
     <div className="space-y-8">
-      <section>
-        <h2 className="stamp text-teal">Email incident</h2>
-        <p className="mt-2 max-w-3xl text-sm text-muted">
-          Delivery and lure extraction from the message. Treat URLs and IPs as leads to verify.
-        </p>
-        <dl className="mt-4 space-y-2 border border-line p-4 font-mono text-xs text-muted">
-          <div>
-            <dt className="text-amber">Subject</dt>
-            <dd className="text-paper">{incident.subject || "(none)"}</dd>
-          </div>
-          <div>
-            <dt className="text-amber">From</dt>
-            <dd className="text-paper">
-              {incident.from_display ? `${incident.from_display} ` : ""}
-              {incident.from_address || "(none)"}
-              {incident.from_domain ? ` · ${incident.from_domain}` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-amber">Return-Path</dt>
-            <dd className="text-paper">
-              {incident.return_path || "(none)"}
-              {incident.return_path_domain ? ` · ${incident.return_path_domain}` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-amber">Auth</dt>
-            <dd className="text-paper">
-              spf={auth.spf || "unknown"} · dkim={auth.dkim || "unknown"} · dmarc={auth.dmarc || "unknown"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-amber">Flags</dt>
-            <dd className="text-paper">
-              lookalike_google={String(Boolean(incident.lookalike_google))} · ARC={String(Boolean(incident.has_arc))} ·
-              X-Google={String(Boolean(incident.has_x_google))}
-            </dd>
-          </div>
-          {incident.sending_ips && incident.sending_ips.length > 0 && (
-            <div>
-              <dt className="text-amber">Sending IPs</dt>
-              <dd className="text-paper">
-                {incident.sending_ips.map((ip) => (
-                  <span key={ip} className="mr-3">
-                    <Ioc value={ip} className="text-teal" />
+      <Section title="Message" description="Extracted from the message itself. Senders can forge most of these fields.">
+        <Card>
+          <dl className="divide-y divide-line">
+            <Field label="Subject">{incident.subject || "None"}</Field>
+            <Field label="From">
+              {incident.from_display && <span className="mr-2">{incident.from_display}</span>}
+              {incident.from_address ? <Ioc value={incident.from_address} /> : "None"}
+            </Field>
+            <Field label="Return path">{incident.return_path ? <Ioc value={incident.return_path} /> : "None"}</Field>
+            <Field label="Authentication">
+              <AuthBadges auth={incident.auth_results} />
+            </Field>
+            {flags.length > 0 && (
+              <Field label="Signals">
+                <span className="flex flex-wrap gap-1.5">
+                  {flags.map((flag) => (
+                    <Badge key={flag} tone={flag === "Imitates Google" ? "warning" : "neutral"}>
+                      {flag}
+                    </Badge>
+                  ))}
+                </span>
+              </Field>
+            )}
+            {ips.length > 0 && (
+              <Field label="Sending addresses">
+                <Values values={ips} />
+              </Field>
+            )}
+            {domains.length > 0 && (
+              <Field label="Domains checked">
+                <Values values={domains} />
+              </Field>
+            )}
+          </dl>
+        </Card>
+      </Section>
+
+      <Section title="Links" count={urls.length} description="Treat these as hostile. Select one to copy it.">
+        <Card>
+          <ul className="divide-y divide-line">
+            {urls.map((url) => (
+              <li key={url} className="px-4 py-2">
+                <Ioc value={url} />
+              </li>
+            ))}
+            {urls.length === 0 && <li className="px-4 py-3 text-fg-3">No links in this message.</li>}
+          </ul>
+        </Card>
+      </Section>
+
+      {chains.length > 0 && (
+        <Section title="Redirects" count={chains.length}>
+          <Card className="divide-y divide-line">
+            {chains.map((chain) => (
+              <div key={chain.entity_id} className="px-4 py-3">
+                <ol className="space-y-1">
+                  {(chain.hops ?? []).map((hop, index) => (
+                    <li key={`${hop.url}-${index}`} className="flex gap-3">
+                      <span className="w-8 shrink-0 tabular-nums text-fg-3">{hop.status_code}</span>
+                      <Ioc value={hop.url} />
+                    </li>
+                  ))}
+                </ol>
+                {chain.blocked_reason ? (
+                  <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                    <Badge tone="warning">Not requested</Badge>
+                    <Ioc value={chain.final_url || chain.start_url} />
+                    <span className="text-fg-3">{chain.blocked_reason}</span>
+                  </div>
+                ) : (
+                  !(chain.hops ?? []).length && (
+                    <p className="text-fg-3">
+                      No response from <Ioc value={chain.start_url} />
+                    </p>
+                  )
+                )}
+              </div>
+            ))}
+          </Card>
+        </Section>
+      )}
+
+      {rdap.length > 0 && (
+        <Section title="Domain registration" count={rdap.length}>
+          <Card>
+            <ul className="divide-y divide-line">
+              {rdap.map((row) => (
+                <li key={row.entity_id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-2.5">
+                  <Ioc value={row.domain} />
+                  <span className="text-fg-3">
+                    {[row.registrar, row.created && `created ${formatDate(row.created)}`].filter(Boolean).join(", ")}
                   </span>
-                ))}
-              </dd>
-            </div>
-          )}
-          {incident.investigation_domains && incident.investigation_domains.length > 0 && (
-            <div>
-              <dt className="text-amber">Investigation domains</dt>
-              <dd className="text-paper">{incident.investigation_domains.join(", ")}</dd>
-            </div>
-          )}
-        </dl>
-      </section>
-
-      <section>
-        <h2 className="stamp text-teal">Phishing URLs</h2>
-        {(incident.urls ?? []).length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No URLs extracted from the message.</p>
-        ) : (
-          <ul className="mt-3 space-y-2 border border-line p-4 font-mono text-xs">
-            {(incident.urls ?? []).map((url) => (
-              <li key={url}>
-                <Ioc value={url} className="text-teal" />
-              </li>
-            ))}
-          </ul>
-        )}
-        {(bundle.redirect_chains ?? []).length > 0 && (
-          <div className="mt-4 space-y-2">
-            <p className="stamp text-muted">Redirect chains</p>
-            {(bundle.redirect_chains ?? []).map((chain) => (
-              <p key={chain.entity_id} className="font-mono text-xs text-muted">
-                <span className="text-paper">{chain.start_url}</span>
-                {" → "}
-                <span className="text-teal">{chain.final_url || chain.start_url}</span>
-                {chain.final_host ? ` (${chain.final_host})` : ""}
-              </p>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {(bundle.rdap ?? []).length > 0 && (
-        <section>
-          <h2 className="stamp text-teal">RDAP</h2>
-          <ul className="mt-3 space-y-2 border border-line p-4 font-mono text-xs text-muted">
-            {(bundle.rdap ?? []).map((row) => (
-              <li key={row.entity_id}>
-                <span className="text-paper">{row.domain}</span>
-                {row.registrar ? ` · ${row.registrar}` : ""}
-                {row.created ? ` · created ${row.created}` : ""}
-              </li>
-            ))}
-          </ul>
-        </section>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </Section>
       )}
     </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 px-4 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <dt className="text-fg-3">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+function Values({ values }: { values: string[] }) {
+  return (
+    <span className="flex flex-wrap gap-x-4 gap-y-1">
+      {values.map((value) => (
+        <Ioc key={value} value={value} />
+      ))}
+    </span>
   );
 }

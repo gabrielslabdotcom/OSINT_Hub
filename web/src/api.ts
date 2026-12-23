@@ -81,8 +81,17 @@ export const api = {
   job: (id: string) => request<JobSnapshot>(`/api/jobs/${id}`),
 };
 
-export function subscribeJob(jobId: string, onEvent: (event: JobEvent) => void): () => void {
-  const source = new EventSource(`/api/jobs/${jobId}/events`);
+type JobHandlers = {
+  onEvent: (event: JobEvent) => void;
+  /** Called on every connection. The server then replays all events from the start. */
+  onOpen?: () => void;
+  /** Called when the stream fails for good, for example after a server restart. */
+  onLost?: () => void;
+};
+
+export function subscribeJob(jobId: string, { onEvent, onOpen, onLost }: JobHandlers): () => void {
+  const source = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`);
+  source.onopen = () => onOpen?.();
   source.onmessage = (message) => {
     try {
       onEvent(JSON.parse(message.data) as JobEvent);
@@ -92,7 +101,8 @@ export function subscribeJob(jobId: string, onEvent: (event: JobEvent) => void):
   };
   source.addEventListener("end", () => source.close());
   source.onerror = () => {
-    /* EventSource retries; close on terminal page hide via returned disposer */
+    // The browser retries dropped connections itself and only closes on a refusal.
+    if (source.readyState === EventSource.CLOSED) onLost?.();
   };
   return () => source.close();
 }

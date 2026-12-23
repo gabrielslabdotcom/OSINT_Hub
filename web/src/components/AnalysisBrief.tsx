@@ -1,12 +1,7 @@
+import type { ReactNode } from "react";
 import type { Analysis, AttackVector, ExploitationPath, HighValueTarget } from "../types";
-import { Empty } from "./DnsTable";
-
-function rank(value: string): string {
-  const lower = value.toLowerCase();
-  if (lower === "high") return "text-rust";
-  if (lower === "medium") return "text-amber";
-  return "text-muted";
-}
+import { Badge, levelTone } from "./ui/Badge";
+import { Card, Section } from "./ui/Card";
 
 function asVector(item: AttackVector | string): AttackVector | null {
   if (typeof item === "string") {
@@ -42,22 +37,7 @@ function asPath(item: ExploitationPath | string): ExploitationPath | null {
   return item?.finding ? item : null;
 }
 
-export function AnalysisBrief({
-  analysis,
-  provider,
-}: {
-  analysis: Analysis | null;
-  provider: string;
-}) {
-  if (!analysis) {
-    return (
-      <Empty
-        title={`No ${provider} analysis`}
-        body="Send this dossier to Ollama (local) or Claude after the report is written. Models never see API keys from this console."
-      />
-    );
-  }
-
+export function AnalysisBrief({ analysis }: { analysis: Analysis }) {
   const vectors = (analysis.attack_vectors ?? [])
     .map(asVector)
     .filter((row): row is AttackVector => Boolean(row))
@@ -68,162 +48,155 @@ export function AnalysisBrief({
   const exploitationPaths = (analysis.exploitation_paths ?? [])
     .map(asPath)
     .filter((row): row is ExploitationPath => Boolean(row));
+  const attackPath = analysis.attack_path_steps ?? [];
+  const infrastructure = analysis.infrastructure_map ?? [];
 
   return (
-    <section className="space-y-8">
-      <div>
-        <h2 className="stamp text-teal">Analysis brief · {provider}</h2>
-        <p className="mt-4 max-w-3xl text-[17px] leading-8 text-paper/90">{analysis.target_summary}</p>
-        {analysis.delivery_assessment && (
-          <p className="mt-4 max-w-3xl text-sm leading-7 text-paper/85">{analysis.delivery_assessment}</p>
-        )}
-        {analysis.likely_intent && (
-          <p className="mt-3 font-mono text-xs text-amber">Intent · {analysis.likely_intent}</p>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {(analysis.technology_stack ?? []).map((tech) => (
-            <span key={tech} className="border border-line px-2 py-0.5 font-mono text-[11px] text-teal">
-              {tech}
-            </span>
-          ))}
+    <div className="space-y-8">
+      <Section title="Summary">
+        <div className="max-w-[75ch] space-y-3 text-[0.9375rem] leading-7 text-fg-2">
+          <p className="text-fg">{analysis.target_summary}</p>
+          {analysis.delivery_assessment && <p>{analysis.delivery_assessment}</p>}
+          {analysis.likely_intent && (
+            <p>
+              <span className="font-medium text-fg">Likely intent:</span> {analysis.likely_intent}
+            </p>
+          )}
         </div>
-      </div>
-
-      {(analysis.attack_path_steps ?? []).length > 0 && (
-        <div>
-          <h3 className="stamp text-muted">Attack path</h3>
-          <ol className="mt-3 space-y-3">
-            {(analysis.attack_path_steps ?? []).map((step, index) => (
-              <li key={`${step.step}-${index}`} className="border border-line p-4">
-                <p className="text-sm text-paper">
-                  <span className="mr-2 font-mono text-amber">{String(index + 1).padStart(2, "0")}</span>
-                  {step.step}
-                </p>
-                <p className="mt-2 text-sm text-paper/85">{step.evidence}</p>
-                <p className="mt-2 text-xs text-muted">{step.why_it_matters}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-
-      {(analysis.infrastructure_map ?? []).length > 0 && (
-        <div>
-          <h3 className="stamp text-muted">Infrastructure map</h3>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-paper/85">
-            {(analysis.infrastructure_map ?? []).map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div>
-        <h3 className="stamp text-muted">Ranked vectors</h3>
-        <div className="mt-3 grid gap-3">
-          {vectors.map((vector, index) => (
-            <article key={`${vector.vector}-${index}`} className="border border-line bg-ink-2/50 p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm text-paper">
-                  <span className="mr-2 font-mono text-amber">{String(index + 1).padStart(2, "0")}</span>
-                  {vector.vector}
-                </p>
-                <p className="font-mono text-[11px]">
-                  <span className={rank(vector.confidence)}>conf {vector.confidence}</span>
-                  <span className="mx-2 text-line">/</span>
-                  <span className={rank(vector.impact)}>impact {vector.impact}</span>
-                </p>
-              </div>
-              <p className="mt-2 font-mono text-xs text-muted">{vector.target}</p>
-              <p className="mt-3 text-sm leading-6 text-paper/85">{vector.rationale}</p>
-              {vector.prerequisites && (
-                <p className="mt-2 text-xs text-muted">Needs: {vector.prerequisites}</p>
-              )}
-            </article>
-          ))}
-        </div>
-      </div>
-
-      {highValueTargets.length > 0 && (
-        <div>
-          <h3 className="stamp text-muted">High-value targets</h3>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            {highValueTargets.map((target) => (
-              <article key={`${target.name}-${target.type}`} className="border border-line p-4">
-                <p className="text-sm">
-                  {target.name} <span className="text-muted">({target.type})</span>
-                </p>
-                <p className="mt-2 text-sm text-paper/80">{target.value}</p>
-                <p className="mt-2 text-xs text-muted">{target.access_potential}</p>
-              </article>
+        {(analysis.technology_stack ?? []).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {analysis.technology_stack.map((tech) => (
+              <Badge key={tech}>{tech}</Badge>
             ))}
           </div>
-        </div>
+        )}
+      </Section>
+
+      {attackPath.length > 0 && (
+        <Section title="Attack path">
+          <Numbered>
+            {attackPath.map((step, index) => (
+              <Item key={`${step.step}-${index}`} number={index + 1} title={step.step}>
+                <p className="mt-1 text-fg-2">{step.evidence}</p>
+                <p className="mt-1 text-fg-3">{step.why_it_matters}</p>
+              </Item>
+            ))}
+          </Numbered>
+        </Section>
+      )}
+
+      {infrastructure.length > 0 && (
+        <Section title="Infrastructure">
+          <ul className="max-w-[80ch] list-disc space-y-1 pl-5 text-fg-2">
+            {infrastructure.map((item) => (
+              <li key={item} className="break-words">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {vectors.length > 0 && (
+        <Section title="Attack vectors" count={vectors.length}>
+          <Numbered>
+            {vectors.map((vector, index) => (
+              <Item
+                key={`${vector.vector}-${index}`}
+                number={index + 1}
+                title={vector.vector}
+                aside={
+                  <>
+                    <Badge tone={levelTone(vector.confidence)}>{vector.confidence} confidence</Badge>
+                    <Badge tone={levelTone(vector.impact)}>{vector.impact} impact</Badge>
+                  </>
+                }
+              >
+                {vector.target && <p className="mt-1 break-all font-mono text-[0.8125rem] text-fg-3">{vector.target}</p>}
+                <p className="mt-2 text-fg-2">{vector.rationale}</p>
+                {vector.prerequisites && <p className="mt-1 text-fg-3">Needs: {vector.prerequisites}</p>}
+              </Item>
+            ))}
+          </Numbered>
+        </Section>
+      )}
+
+      {highValueTargets.length > 0 && (
+        <Section title="High-value targets" count={highValueTargets.length}>
+          <Card className="divide-y divide-line">
+            {highValueTargets.map((target, index) => (
+              <div key={`${target.name}-${index}`} className="p-4">
+                <p className="font-medium">
+                  {target.name} <span className="font-normal text-fg-3">{target.type}</span>
+                </p>
+                <p className="mt-1 max-w-[80ch] text-fg-2">{target.value}</p>
+                <p className="mt-1 max-w-[80ch] text-fg-3">{target.access_potential}</p>
+              </div>
+            ))}
+          </Card>
+        </Section>
       )}
 
       {exploitationPaths.length > 0 && (
-        <div>
-          <h3 className="stamp text-muted">Exploitation paths</h3>
-          <p className="mt-2 max-w-3xl text-sm text-muted">
-            Ordered actions against this run’s exact services. Playbook only — no payloads or exploit steps.
-          </p>
-          <div className="mt-3 grid gap-3">
+        <Section title="Exploitation paths" description="The order of checks for services in this run. No payloads or exploit steps.">
+          <Numbered>
             {exploitationPaths.map((path, index) => (
-              <article key={`${path.finding}-${index}`} className="border border-amber/30 bg-ink-2/50 p-4">
-                <p className="text-sm text-paper">
-                  <span className="mr-2 font-mono text-amber">{String(index + 1).padStart(2, "0")}</span>
-                  {path.finding}
-                </p>
-                {path.attacker_goal && (
-                  <p className="mt-2 text-sm text-paper/85">Goal: {path.attacker_goal}</p>
-                )}
-                <ol className="mt-3 list-decimal space-y-1 pl-5">
+              <Item key={`${path.finding}-${index}`} number={index + 1} title={path.finding}>
+                {path.attacker_goal && <p className="mt-1 text-fg-2">Goal: {path.attacker_goal}</p>}
+                <ol className="mt-2 list-decimal space-y-1 pl-5 text-fg-2">
                   {(path.sequence ?? []).map((step) => (
-                    <li key={step} className="text-sm leading-6 text-paper/80">
-                      {step}
-                    </li>
+                    <li key={step}>{step}</li>
                   ))}
                 </ol>
-                {path.if_successful && (
-                  <p className="mt-2 text-xs text-muted">If successful: {path.if_successful}</p>
-                )}
-                {path.defender_check && (
-                  <p className="mt-1 text-xs text-muted">Defender check: {path.defender_check}</p>
-                )}
-              </article>
+                {path.if_successful && <p className="mt-2 text-fg-3">If successful: {path.if_successful}</p>}
+                {path.defender_check && <p className="mt-1 text-fg-3">Defender check: {path.defender_check}</p>}
+              </Item>
             ))}
-          </div>
-        </div>
+          </Numbered>
+        </Section>
       )}
 
-      {(analysis.defensive_actions ?? []).length > 0 && (
-        <div>
-          <h3 className="stamp text-muted">Defensive actions</h3>
-          <ol className="mt-3 space-y-2">
-            {(analysis.defensive_actions ?? []).map((step, index) => (
-              <li key={step} className="flex gap-3 text-sm leading-6">
-                <span className="font-mono text-amber">{String(index + 1).padStart(2, "0")}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <Steps title="Defensive actions" steps={analysis.defensive_actions} />
+      <Steps title="Recommended next steps" steps={analysis.recommended_next_steps} />
+    </div>
+  );
+}
 
-      {(analysis.recommended_next_steps ?? []).length > 0 && (
-        <div>
-          <h3 className="stamp text-muted">Recommended next steps</h3>
-          <ol className="mt-3 space-y-2">
-            {analysis.recommended_next_steps.map((step, index) => (
-              <li key={step} className="flex gap-3 text-sm leading-6">
-                <span className="font-mono text-amber">{String(index + 1).padStart(2, "0")}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
+function Numbered({ children }: { children: ReactNode }) {
+  return (
+    <Card>
+      <ol className="divide-y divide-line">{children}</ol>
+    </Card>
+  );
+}
+
+function Item({ number, title, aside, children }: { number: number; title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex gap-3 p-4">
+      <span className="w-5 shrink-0 tabular-nums text-fg-3">{number}</span>
+      <div className="min-w-0 flex-1 break-words">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="font-medium">{title}</p>
+          {aside && <span className="flex flex-wrap gap-1.5">{aside}</span>}
         </div>
-      )}
-    </section>
+        <div className="max-w-[80ch]">{children}</div>
+      </div>
+    </li>
+  );
+}
+
+function Steps({ title, steps }: { title: string; steps: string[] | undefined }) {
+  if (!steps?.length) return null;
+  return (
+    <Section title={title}>
+      <ol className="max-w-[80ch] list-decimal space-y-2 pl-5 text-fg-2 marker:text-fg-3">
+        {steps.map((step) => (
+          <li key={step} className="break-words pl-1">
+            {step}
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }
 

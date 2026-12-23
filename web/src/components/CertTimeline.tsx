@@ -1,65 +1,73 @@
 import { useMemo } from "react";
+import { formatDate, parseUtc } from "../lib/format";
+import { isExpired } from "../lib/risks";
 import type { Certificate } from "../types";
-import { Empty } from "./DnsTable";
 import { Ioc } from "./Ioc";
+import { Badge } from "./ui/Badge";
+import { Section } from "./ui/Card";
+import { DataTable, type Column } from "./ui/DataTable";
+import { EmptyState } from "./ui/EmptyState";
 
-function parseExpiry(value: string): Date | null {
-  const trimmed = value.replace("Z", "").trim();
-  const stamp = Date.parse(value) || Date.parse(`${trimmed}Z`);
-  if (Number.isNaN(stamp)) return null;
-  return new Date(stamp);
+type Row = { cert: Certificate; expiry: Date | null; expired: boolean };
+
+const COLUMNS: Column<Row>[] = [
+  { id: "name", header: "Common name", sort: (row) => row.cert.common_name, cell: (row) => <Ioc value={row.cert.common_name} />, className: "min-w-48" },
+  {
+    id: "issuer",
+    header: "Issuer",
+    sort: (row) => issuerName(row.cert.issuer),
+    cell: (row) => <span title={row.cert.issuer} className="text-fg-2">{issuerName(row.cert.issuer)}</span>,
+  },
+  {
+    id: "expires",
+    header: "Expires",
+    sort: (row) => row.expiry?.getTime() ?? 0,
+    className: "whitespace-nowrap",
+    cell: (row) => (
+      <span className="inline-flex items-center gap-2 tabular-nums">
+        {formatDate(row.cert.not_after)}
+        {row.expired && <Badge>Expired</Badge>}
+      </span>
+    ),
+  },
+];
+
+function issuerName(issuer: string): string {
+  return /(?:^|,\s*)O="?([^",]+)/.exec(issuer)?.[1] ?? issuer;
 }
 
 export function CertTimeline({ certs }: { certs: Certificate[] }) {
-  const now = Date.now();
   const rows = useMemo(() => {
-    return [...certs]
-      .map((cert) => ({ cert, expiry: parseExpiry(cert.not_after) }))
-      .sort((a, b) => (a.expiry?.getTime() ?? 0) - (b.expiry?.getTime() ?? 0));
+    const now = Date.now();
+    return certs
+      .map((cert): Row => {
+        const expiry = parseUtc(cert.not_after);
+        return { cert, expiry, expired: isExpired(cert, expiry, now) };
+      })
+      .sort((a, b) => (b.expiry?.getTime() ?? 0) - (a.expiry?.getTime() ?? 0));
   }, [certs]);
 
   if (certs.length === 0) {
     return (
-      <Empty
+      <EmptyState
         title="No certificates"
-        body="crt.sh returned no in-scope certificates, or the public API rate-limited the request."
+        body="crt.sh returned no certificates in scope, or its public API limited the request."
       />
     );
   }
-
-  const times = rows.map((row) => row.expiry?.getTime()).filter((value): value is number => Boolean(value));
-  const min = Math.min(...times, now);
-  const max = Math.max(...times, now);
-  const span = Math.max(max - min, 1);
-
   return (
-    <section>
-      <h2 className="stamp text-teal">Certificate transparency</h2>
-      <p className="mt-2 text-sm text-muted">Expired names stamp rust. Click a CN to copy.</p>
-      <div className="mt-4 space-y-2">
-        {rows.map(({ cert, expiry }) => {
-          const expired = expiry ? expiry.getTime() < now : false;
-          const left = expiry ? ((expiry.getTime() - min) / span) * 100 : 0;
-          return (
-            <div key={cert.entity_id} className="border border-line bg-ink-2/50 px-3 py-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <Ioc value={cert.common_name} className={expired ? "text-rust" : ""} />
-                <span className={`font-mono text-[11px] ${expired ? "text-rust" : "text-muted"}`}>
-                  {expired ? "expired " : "expires "}
-                  {cert.not_after}
-                </span>
-              </div>
-              <p className="mt-1 truncate font-mono text-[11px] text-muted">{cert.issuer}</p>
-              <div className="relative mt-2 h-1 bg-ink-3">
-                <span
-                  className={`absolute top-0 h-1 w-1.5 ${expired ? "bg-rust" : "bg-teal"}`}
-                  style={{ left: `${Math.min(Math.max(left, 0), 98)}%` }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    <Section
+      title="Certificates"
+      description="From certificate transparency logs. Expired entries are normal history, not proof that a live service is using one."
+    >
+      <DataTable
+        label="Certificates"
+        rows={rows}
+        columns={COLUMNS}
+        rowKey={(row, index) => `${row.cert.entity_id}-${index}`}
+        filterText={(row) => [row.cert.common_name, row.cert.issuer, ...(row.cert.names ?? [])].join(" ")}
+        filterPlaceholder="Filter by name or issuer"
+      />
+    </Section>
   );
 }

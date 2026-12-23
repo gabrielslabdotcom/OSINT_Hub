@@ -29,3 +29,5 @@ Use this checklist on each suspicious message **before** relying on OSINT_Hub (o
 ## What Hub Email mode automates
 
 Paste headers or upload `.eml` in the console (**Email** mode). The parser extracts auth results, sending IPs, and URLs, then fans out DNS / RDAP / mail-auth / URLScan submit / IP intel and writes an attack-path-oriented report for LLM analysis.
+
+Redirect chains are followed from this machine, so the landing host sees your IP address. Each hop is resolved first, and any URL that leads to a private, loopback, link-local, or otherwise non-public address is recorded but not requested.

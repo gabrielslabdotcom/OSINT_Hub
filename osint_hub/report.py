@@ -128,6 +128,8 @@ def build_report(
             )
             if hops:
                 sections.append(f"    hops: {hops}")
+            if chain.blocked_reason:
+                sections.append(f"    final URL not requested: {_one_line(chain.blocked_reason)}")
         for row in bundle.vt_urls:
             if not isinstance(row, dict):
                 continue

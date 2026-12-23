@@ -1,42 +1,35 @@
+import { addressesIn } from "../lib/risks";
 import type { Bundle } from "../types";
 import { Ioc } from "./Ioc";
-
-function ipsFrom(bundle: Bundle): string[] {
-  const found: string[] = [];
-  for (const record of bundle.dns_records) {
-    if ((record.rtype === "A" || record.rtype === "AAAA") && !found.includes(record.value)) {
-      found.push(record.value);
-    }
-  }
-  for (const host of bundle.hosts) {
-    if (!found.includes(host.ip)) found.push(host.ip);
-  }
-  return found;
-}
+import { Card, Section } from "./ui/Card";
+import { EmptyState } from "./ui/EmptyState";
 
 export function SurfaceChips({ bundle }: { bundle: Bundle }) {
-  const ips = ipsFrom(bundle);
-  const hostnames = bundle.discovered_hostnames;
-
+  const addresses = addressesIn(bundle);
+  if (!addresses.length && !bundle.discovered_hostnames.length) {
+    return <EmptyState title="No hostnames or IP addresses" body="Nothing was discovered for this target." />;
+  }
   return (
-    <section>
-      <h2 className="stamp text-teal">Attack surface</h2>
-      <p className="mt-2 text-sm text-muted">Click any IOC to copy it.</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {hostnames.map((name) => (
-          <span key={name} className="border border-line bg-ink-3 px-2.5 py-1">
-            <Ioc value={name} />
-          </span>
-        ))}
-        {ips.map((ip) => (
-          <span key={ip} className="border border-amber/25 bg-ink-3 px-2.5 py-1">
-            <Ioc value={ip} className="text-amber" />
-          </span>
-        ))}
-        {hostnames.length === 0 && ips.length === 0 && (
-          <p className="text-sm text-muted">No hostnames or IPs in this bundle yet.</p>
-        )}
-      </div>
-    </section>
+    <div className="grid gap-6 md:grid-cols-2">
+      <IndicatorList title="Hostnames" values={bundle.discovered_hostnames} />
+      <IndicatorList title="IP addresses" values={addresses} />
+    </div>
+  );
+}
+
+function IndicatorList({ title, values }: { title: string; values: string[] }) {
+  return (
+    <Section title={title} count={values.length}>
+      <Card className="relative max-h-72 overflow-y-auto">
+        <ul className="divide-y divide-line" tabIndex={0} aria-label={title}>
+          {values.map((value) => (
+            <li key={value} className="px-3 py-1.5">
+              <Ioc value={value} />
+            </li>
+          ))}
+          {values.length === 0 && <li className="px-3 py-2 text-fg-3">None found</li>}
+        </ul>
+      </Card>
+    </Section>
   );
 }

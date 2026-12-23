@@ -198,6 +198,7 @@ class RedirectChain(BaseModel):
     final_url: str = ""
     hops: list[RedirectHop] = Field(default_factory=list)
     final_host: str = ""
+    blocked_reason: str = ""
     entity_id: str = ""
 
     def model_post_init(self, __context: Any) -> None:

@@ -278,6 +278,7 @@ export type RedirectChain = {
   start_url: string;
   final_url?: string;
   final_host?: string;
+  blocked_reason?: string;
   hops?: { url: string; status_code: number; location?: string }[];
   entity_id: string;
 };

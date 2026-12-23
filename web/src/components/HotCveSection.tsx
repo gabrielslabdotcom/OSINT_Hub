@@ -1,82 +1,56 @@
+import { formatDate } from "../lib/format";
+import { isConfirmed } from "../lib/risks";
 import type { HotCveMatch } from "../types";
-import { Empty } from "./DnsTable";
 import { Ioc } from "./Ioc";
+import { Badge } from "./ui/Badge";
+import { Card, Section } from "./ui/Card";
+import { EmptyState } from "./ui/EmptyState";
 
-export function HotCveSection({
-  matches,
-  shodanSkipped,
-}: {
-  matches: HotCveMatch[];
-  shodanSkipped?: boolean;
-}) {
+export function HotCveSection({ matches, shodanSkipped }: { matches: HotCveMatch[]; shodanSkipped?: boolean }) {
   if (matches.length === 0) {
     return (
-      <Empty
-        title="No hot / known-exploited CVEs"
+      <EmptyState
+        title="No known-exploited CVEs matched"
         body={
           shodanSkipped
-            ? "Hot CVE matching needs internet-facing service data — set SHODAN_API_KEY."
-            : "No CISA KEV overlap with this target’s attributed services (Shodan may have run with zero hits)."
+            ? "Matching needs internet-facing service data. Set SHODAN_API_KEY in .env and run again."
+            : "Nothing in the CISA catalog overlaps with the services attributed to this target. Shodan may also have returned no services."
         }
       />
     );
   }
-
-  const confirmed = matches.filter((hit) => (hit.confidence ?? (hit.source === "shodan" ? "confirmed" : "suspected")) === "confirmed");
-  const suspected = matches.filter((hit) => (hit.confidence ?? (hit.source === "shodan" ? "confirmed" : "suspected")) !== "confirmed");
-
+  const sorted = [...matches].sort((a, b) => Number(isConfirmed(b)) - Number(isConfirmed(a)));
   return (
-    <section>
-      <h2 className="stamp text-teal">Hot / known-exploited CVEs</h2>
-      <p className="mt-2 text-sm text-muted">
-        Confirmed hits are Shodan CVE tags that also appear in CISA KEV on an attributed host.
-        Fingerprints are suspected product overlap only — confirm version and patch status.
-      </p>
-      <div className="mt-4 space-y-6">
-        {confirmed.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="stamp text-rust">Confirmed</h3>
-            {confirmed.map((hit) => (
-              <CveCard key={hit.entity_id} hit={hit} suspected={false} />
-            ))}
-          </div>
-        )}
-        {suspected.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="stamp text-amber">Suspected</h3>
-            {suspected.map((hit) => (
-              <CveCard key={hit.entity_id} hit={hit} suspected />
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+    <Section
+      title="Known-exploited CVEs"
+      count={matches.length}
+      description="Confirmed means Shodan tagged the CVE on an attributed host. Suspected is a product match only. Check the version and patch status of both."
+    >
+      <Card className="divide-y divide-line">
+        {sorted.map((hit) => (
+          <CveRow key={`${hit.entity_id}:${hit.matched_service}`} hit={hit} />
+        ))}
+      </Card>
+    </Section>
   );
 }
 
-function CveCard({ hit, suspected }: { hit: HotCveMatch; suspected: boolean }) {
-  const product = [hit.vendor, hit.product].filter(Boolean).join(" ") || "unknown product";
+function CveRow({ hit }: { hit: HotCveMatch }) {
+  const confirmed = isConfirmed(hit);
   return (
-    <article
-      className={`border bg-ink-2/60 p-4 ${suspected ? "border-amber/30" : "border-rust/30"}`}
-    >
-      <div className="flex flex-wrap items-baseline gap-3">
-        <Ioc value={hit.cve_id} className={suspected ? "text-amber text-sm" : "text-rust text-sm"} />
-        <span className="text-sm text-paper/85">{product}</span>
-        <span className="stamp text-muted">
-          {hit.source === "shodan" ? "Shodan CVE" : "fingerprint"}
-        </span>
+    <article className="p-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Badge tone={confirmed ? "critical" : "warning"}>{confirmed ? "Confirmed" : "Suspected"}</Badge>
+        <Ioc value={hit.cve_id} />
+        <span className="text-fg-2">{[...new Set([hit.vendor, hit.product])].filter(Boolean).join(" ") || "Unknown product"}</span>
       </div>
-      {hit.name && <p className="mt-2 text-sm text-paper/80">{hit.name}</p>}
-      <p className="mt-2 font-mono text-[11px] text-muted">
-        CISA listed {hit.date_added || "unknown date"} · matched {hit.matched_service}
+      {hit.name && <p className="mt-2 font-medium">{hit.name}</p>}
+      <p className="mt-1 text-fg-3">
+        Matched on <span className="font-mono text-[0.8125rem] text-fg-2">{hit.matched_service}</span>
+        {hit.date_added && `. Listed by CISA ${formatDate(hit.date_added)}`}
       </p>
-      {hit.evidence && <p className="mt-1 font-mono text-[11px] text-muted">{hit.evidence}</p>}
-      <p className="mt-2 text-sm text-muted">
-        {suspected
-          ? "Possible product overlap — confirm version/patch; not a verified CVE on this host."
-          : `Known-exploited CVE listed by CISA on ${hit.date_added || "an unknown date"}; confirm patch/exposure on this host.`}
-      </p>
+      {hit.evidence && <p className="mt-1 break-words text-fg-3">{hit.evidence}</p>}
+      {hit.required_action && <p className="mt-2 max-w-[80ch] text-fg-2">CISA action: {hit.required_action}</p>}
     </article>
   );
 }
