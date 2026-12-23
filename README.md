@@ -86,11 +86,14 @@ Copy `.env.example` to `.env`. Empty keys skip that collector.
 
 | Mode | Input | What runs |
 |------|-------|-----------|
-| `domain` | organization domain | Existing infrastructure collectors only |
+| `domain` | organization domain | Infrastructure collectors (DNS/CT/Shodan/…); subdomain targets use registrable apex for ST/PDCP/VT |
 | `people` | emails and/or usernames (optional domain for Hunter/Tomba) | User Scanner + HIBP/phone enrich; no DNS/CVE claims |
 | `both` | domain (+ optional seeds) | Domain collectors, then User Scanner on seeds derived from mailboxes |
+| `email` | raw headers / `.eml` (`--eml` or Launch paste) | Parse delivery + URLs, then RDAP/mail-auth/DNS/URLScan submit/IP intel; phishing analyze prompt |
 
 Scan depth for people/both: `quick` (high-signal subset), `standard` (default), `full` (broader, slower, more noise). Account-existence hits are leads — they can be wrong and are subject to each site’s terms.
+
+Phishing header checklist: [docs/phishing-playbook.md](docs/phishing-playbook.md).
 
 ## CLI
 
@@ -103,6 +106,10 @@ osint-hub all corp.example --analyze local
 
 # People OSINT
 osint-hub collect --mode people --email alice@corp.example --username alice --scan-depth standard
+
+# Phishing / email attack-path
+osint-hub collect --mode email --eml ./sample.eml
+osint-hub all --mode email --eml ./sample.eml --analyze claude
 
 # Domain + people
 osint-hub all corp.example --mode both --username alice --scan-depth quick
@@ -158,6 +165,8 @@ Each run writes `runs/<slug>_<timestamp>/` (gitignored). Domain runs use the dom
 | Collector | Key | Notes |
 |-----------|-----|--------|
 | dns | none | A/AAAA/MX/TXT/NS/CNAME on the apex, then discovered names from CT (capped) |
+| mail_auth | none | Explicit apex SPF TXT plus `_dmarc.` (optional DKIM selectors) |
+| rdap | none | Domain registration / registrar / nameservers via rdap.org |
 | crtsh | none | Public crt.sh JSON; deduped CNs/SANs in scope |
 | kev | none | CISA Known Exploited Vulnerabilities catalog |
 | github | `GITHUB_TOKEN` | Code search for the domain string |
@@ -167,8 +176,8 @@ Each run writes `runs/<slug>_<timestamp>/` (gitignored). Domain runs use the dom
 | tomba | `TOMBA_API_KEY` + `TOMBA_SECRET` | Domain-search for mailboxes |
 | securitytrails | `SECURITYTRAILS_API_KEY` | Subdomain enumeration |
 | greynoise | `GREYNOISE_API_KEY` | Community context for resolved IPs |
-| urlscan | `URLSCAN_API_KEY` | Domain search |
-| virustotal | `VIRUSTOTAL_API_KEY` | Domain report and in-scope subdomains |
+| urlscan | `URLSCAN_API_KEY` | Domain search; email mode also submits live scans for extracted URLs |
+| virustotal | `VIRUSTOTAL_API_KEY` | Domain report and in-scope subdomains; email mode adds URL reports |
 | pdcp | `PDCP_API_KEY` | Chaos DNS, then Cloud associated-domains fallback |
 | leakix | `LEAKIX_API_KEY` | Domain metadata only; leak payloads are not stored |
 | hibp | `HIBP_API_KEY` | Breach check for collected mailboxes |

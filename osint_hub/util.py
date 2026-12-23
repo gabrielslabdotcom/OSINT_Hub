@@ -136,6 +136,38 @@ def normalize_domain(raw: str) -> str:
     return value
 
 
+def registrable_domain(hostname: str) -> str:
+    """Return the organization registrable domain for a hostname.
+
+    Uses the package's multi-label PUBLIC_SUFFIXES set (not a full PSL).
+    ``www.corp.example`` → ``corp.example``; ``a.b.co.uk`` → ``b.co.uk``.
+    """
+    host = (hostname or "").strip(".").lower()
+    if host.startswith("*."):
+        host = host[2:]
+    if not host or ".." in host or not DOMAIN_RE.fullmatch(host):
+        raise ValueError(f"Invalid hostname for registrable domain: {hostname!r}")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"Invalid hostname (IP literals are not allowed): {hostname!r}")
+    if host in PUBLIC_SUFFIXES:
+        raise ValueError(f"Invalid hostname (public suffix is not a target): {hostname!r}")
+    labels = host.split(".")
+    for i in range(len(labels) - 1):
+        suffix = ".".join(labels[i + 1 :])
+        if suffix in PUBLIC_SUFFIXES:
+            candidate = ".".join(labels[i:])
+            if candidate in PUBLIC_SUFFIXES:
+                raise ValueError(f"Invalid hostname (public suffix is not a target): {hostname!r}")
+            return candidate
+    if len(labels) < 2:
+        raise ValueError(f"Invalid hostname for registrable domain: {hostname!r}")
+    return ".".join(labels[-2:])
+
+
 def is_in_scope(hostname: str, domain: str) -> bool:
     host = hostname.strip(".").lower()
     if host.startswith("*."):

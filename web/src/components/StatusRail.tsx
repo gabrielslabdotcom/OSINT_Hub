@@ -51,7 +51,9 @@ export function StatusRail({ compact = false }: { compact?: boolean }) {
   const ollama = status.llm.local;
   const claude = status.llm.claude;
   const extras = Object.entries(status.collectors).filter(
-    ([name, row]) => !["dns", "crtsh", "github", "shodan", "kev", "user_scanner"].includes(name) && row.needs_key,
+    ([name, row]) =>
+      !["dns", "crtsh", "rdap", "mail_auth", "github", "shodan", "kev", "user_scanner"].includes(name) &&
+      row.needs_key,
   );
   const userScanner = status.collectors.user_scanner;
 

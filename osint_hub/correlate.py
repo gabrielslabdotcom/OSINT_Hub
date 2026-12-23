@@ -91,12 +91,71 @@ def _phrase_in(needle: str, hay: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(text)}(?![a-z0-9])", hay) is not None
 
 
+def _email_incident_joins(bundle: Bundle) -> list[Correlation]:
+    incident = bundle.email_incident
+    if not incident:
+        return []
+    out: list[Correlation] = []
+    auth = incident.auth_results
+    auth_bits = [part for part in (auth.spf, auth.dkim, auth.dmarc) if part]
+    if auth_bits or incident.lookalike_google:
+        out.append(
+            Correlation(
+                data_points=[incident.entity_id],
+                relationship=(
+                    f"Email delivery auth for Message-ID {_one_line_safe(incident.message_id)}: "
+                    f"spf={auth.spf or 'unknown'}, dkim={auth.dkim or 'unknown'}, "
+                    f"dmarc={auth.dmarc or 'unknown'}; lookalike_google={incident.lookalike_google}."
+                ),
+                offensive_relevance=(
+                    "Failed or missing DMARC/SPF with a Google-branded display name is classic spoof/pretext delivery, "
+                    "not proof of a compromised Google account."
+                ),
+            )
+        )
+    urlscan_ips = {row.ip for row in bundle.url_scans if row.ip}
+    overlap = [ip for ip in incident.sending_ips if ip in urlscan_ips]
+    if overlap:
+        out.append(
+            Correlation(
+                data_points=[incident.entity_id, *[f"host:{ip}" for ip in overlap[:6]]],
+                relationship=f"Sending IP(s) from Received headers overlap URLScan page IP(s): {', '.join(overlap[:6])}.",
+                offensive_relevance="Same host may serve both delivery and landing — prioritize that IP for reputation checks.",
+            )
+        )
+    if bundle.rdap:
+        fresh = [row for row in bundle.rdap if row.created]
+        if fresh:
+            sample = ", ".join(f"{row.domain} created {row.created}" for row in fresh[:4])
+            out.append(
+                Correlation(
+                    data_points=[row.entity_id for row in fresh[:6]],
+                    relationship=f"RDAP registration timestamps: {sample}.",
+                    offensive_relevance="Recently registered lookalike or throwaway domains often back phishing landings.",
+                )
+            )
+    if incident.urls:
+        out.append(
+            Correlation(
+                data_points=[incident.entity_id, *[f"urlscan:{url}" for url in incident.urls[:4]]],
+                relationship=f"Extracted {len(incident.urls)} URL(s) from the message body/headers for landing analysis.",
+                offensive_relevance="Follow redirect chains and URLScan/VT URL reports to classify credential harvest vs spray.",
+            )
+        )
+    return out
+
+
+def _one_line_safe(value: object) -> str:
+    return " ".join(str(value or "").split())[:200]
+
+
 def correlate(bundle: Bundle) -> list[Correlation]:
     domain = bundle.domain
     findings: list[Correlation] = []
     mode = bundle.mode or "domain"
-    has_domain = mode in {"domain", "both"} and bool(domain)
+    has_domain = mode in {"domain", "both", "email"} and bool(domain)
 
+    findings.extend(_email_incident_joins(bundle))
     if has_domain:
         findings.extend(_hostname_alignment(bundle, domain))
         findings.extend(_ip_convergence(bundle))

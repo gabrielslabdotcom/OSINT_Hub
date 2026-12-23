@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+from osint_hub.config import load_settings
 from osint_hub.models import Bundle, RepoFinding
 from osint_hub.report import _plain, build_report
 from osint_hub.util import find_env_file, new_run_dir, normalize_domain
@@ -50,6 +53,22 @@ class EnvAndRunDirTests(unittest.TestCase):
             second = new_run_dir(root, "corp.example")
             self.assertNotEqual(first, second)
             self.assertTrue((second / "sources").is_dir())
+
+    def test_repo_env_overrides_stale_shell_anthropic_key(self) -> None:
+        with TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / ".env"
+            env_file.write_text("ANTHROPIC_API_KEY=file-key-from-dotenv\n", encoding="utf-8")
+            prev = os.environ.get("ANTHROPIC_API_KEY")
+            os.environ["ANTHROPIC_API_KEY"] = "stale-shell-key"
+            try:
+                with patch("osint_hub.config.util.find_env_file", return_value=env_file):
+                    settings = load_settings()
+                self.assertEqual(settings.anthropic_api_key, "file-key-from-dotenv")
+            finally:
+                if prev is None:
+                    os.environ.pop("ANTHROPIC_API_KEY", None)
+                else:
+                    os.environ["ANTHROPIC_API_KEY"] = prev
 
 
 class ReportEscapeTests(unittest.TestCase):

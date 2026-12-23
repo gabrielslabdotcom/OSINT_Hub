@@ -1,0 +1,30 @@
+Return-Path: <bounce@phish-lure.example>
+Received: from mail.phish-lure.example (mail.phish-lure.example [203.0.113.50])
+	by mx.example.net with ESMTPS id abc123;
+	Mon, 1 Dec 2026 08:00:00 -0500
+Authentication-Results: mx.example.net;
+	spf=fail (sender IP is 203.0.113.50) smtp.mailfrom=phish-lure.example;
+	dkim=fail header.d=phish-lure.example;
+	dmarc=fail (p=none dis=none) header.from=phish-lure.example
+From: "Google Workspace" <noreply@phish-lure.example>
+To: victim@example.net
+Subject: Your Google Workspace account was just registered
+Date: Mon, 1 Dec 2026 08:00:00 -0500
+Message-ID: <campaign-001@phish-lure.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="BOUNDARY"
+
+--BOUNDARY
+Content-Type: text/plain; charset="UTF-8"
+
+A Google Workspace was registered under your email.
+Confirm here: https://knowledge-academy.phish-lure.example/verify?token=demo
+
+--BOUNDARY
+Content-Type: text/html; charset="UTF-8"
+
+<html><body>
+<p>A Google Workspace was registered under your email.</p>
+<p><a href="https://knowledge-academy.phish-lure.example/verify?token=demo">Confirm access</a></p>
+</body></html>
+--BOUNDARY--

@@ -27,7 +27,7 @@ router = APIRouter()
 
 AnalyzeChoice = Literal["none", "local", "claude"]
 ProviderChoice = Literal["local", "claude"]
-InvestigationMode = Literal["domain", "people", "both"]
+InvestigationMode = Literal["domain", "people", "both", "email"]
 ScanDepth = Literal["quick", "standard", "full"]
 
 
@@ -39,6 +39,7 @@ class InvestigateBody(BaseModel):
     scan_depth: ScanDepth = "standard"
     allow_loud: bool = False
     analyze: AnalyzeChoice = "none"
+    raw_email: str | None = Field(default=None, max_length=512_000)
 
 
 class AnalyzeBody(BaseModel):
@@ -88,6 +89,8 @@ def status() -> dict[str, Any]:
         "collectors": {
             "dns": {"configured": True, "needs_key": False, "label": "DNS"},
             "crtsh": {"configured": True, "needs_key": False, "label": "crt.sh"},
+            "rdap": {"configured": True, "needs_key": False, "label": "RDAP"},
+            "mail_auth": {"configured": True, "needs_key": False, "label": "Mail auth DNS"},
             "github": {"configured": settings.has_github, "needs_key": True, "label": "GitHub"},
             "shodan": {"configured": settings.has_shodan, "needs_key": True, "label": "Shodan"},
             "kev": {"configured": True, "needs_key": False, "label": "CISA KEV"},
@@ -150,6 +153,7 @@ async def start_run(body: InvestigateBody, request: Request) -> dict[str, Any]:
             allow_loud=body.allow_loud,
             max_emails=settings.people_scan_max_emails,
             max_usernames=settings.people_scan_max_usernames,
+            raw_email=body.raw_email,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -16,7 +16,7 @@ export function HotCveSection({
         body={
           shodanSkipped
             ? "Hot CVE matching needs internet-facing service data — set SHODAN_API_KEY."
-            : "No CISA KEV overlap with this target’s attributed services."
+            : "No CISA KEV overlap with this target’s attributed services (Shodan may have run with zero hits)."
         }
       />
     );

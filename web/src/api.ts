@@ -45,12 +45,13 @@ export const api = {
   targets: (id: string) => request<TargetRow[]>(`/api/runs/${id}/targets`),
   compare: (id: string) => request<CompareResult>(`/api/runs/${id}/compare`),
   investigate: (payload: {
-    mode: "domain" | "people" | "both";
+    mode: "domain" | "people" | "both" | "email";
     domain?: string;
     emails?: string[];
     usernames?: string[];
     scan_depth?: "quick" | "standard" | "full";
     analyze: "none" | "local" | "claude";
+    raw_email?: string;
   }) =>
     request<JobSnapshot>("/api/runs", {
       method: "POST",

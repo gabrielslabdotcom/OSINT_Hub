@@ -19,6 +19,7 @@ export function Launch() {
   const [domain, setDomain] = useState("");
   const [emails, setEmails] = useState("");
   const [usernames, setUsernames] = useState("");
+  const [rawEmail, setRawEmail] = useState("");
   const [scanDepth, setScanDepth] = useState<ScanDepth>("standard");
   const [analyze, setAnalyze] = useState<AnalyzeChoice>("none");
   const [busy, setBusy] = useState(false);
@@ -35,13 +36,15 @@ export function Launch() {
   const peopleReady = Boolean(status?.collectors?.user_scanner?.configured);
   const needsPeople = mode === "people" || mode === "both";
   const needsDomain = mode === "domain" || mode === "both";
+  const needsEmail = mode === "email";
   const canSubmit = useMemo(() => {
     if (busy) return false;
     if (needsDomain && !domain.trim()) return false;
     if (mode === "people" && !splitLines(emails).length && !splitLines(usernames).length) return false;
     if (needsPeople && !peopleReady) return false;
+    if (needsEmail && !rawEmail.trim()) return false;
     return true;
-  }, [busy, domain, emails, usernames, mode, needsDomain, needsPeople, peopleReady]);
+  }, [busy, domain, emails, usernames, mode, needsDomain, needsPeople, needsEmail, peopleReady, rawEmail]);
 
   async function refreshRuns() {
     const payload = await api.runs();
@@ -103,6 +106,7 @@ export function Launch() {
         usernames: splitLines(usernames),
         scan_depth: scanDepth,
         analyze: analyzeChoice,
+        raw_email: mode === "email" ? rawEmail : undefined,
       });
       navigate(`/jobs/${job.job_id}`);
     } catch (err) {
@@ -128,8 +132,8 @@ export function Launch() {
           Open a dossier.
         </h1>
         <p className="mt-4 max-w-xl text-sm leading-6 text-muted">
-          Choose domain infrastructure intel, people OSINT via User Scanner, or both. Empty API keys
-          skip. Keys stay in <span className="font-mono text-paper/80">.env</span>.
+          Choose domain infrastructure intel, people OSINT, phishing email attack-path, or both.
+          Empty API keys skip. Keys stay in <span className="font-mono text-paper/80">.env</span>.
         </p>
 
         <form onSubmit={onSubmit} className="mt-10">
@@ -139,6 +143,7 @@ export function Launch() {
               <ModeToggle current={mode} value="domain" label="Domain" onChange={setMode} />
               <ModeToggle current={mode} value="people" label="People" onChange={setMode} />
               <ModeToggle current={mode} value="both" label="Both" onChange={setMode} />
+              <ModeToggle current={mode} value="email" label="Email" onChange={setMode} />
             </div>
           </fieldset>
 
@@ -193,6 +198,38 @@ export function Launch() {
                   <span className="font-mono text-paper/80">pip install -e &quot;.[web,people]&quot;</span>.
                 </p>
               )}
+            </div>
+          )}
+
+          {needsEmail && (
+            <div className="mt-6">
+              <label htmlFor="raw-email-input" className="stamp text-muted">
+                Headers or .eml
+              </label>
+              <textarea
+                id="raw-email-input"
+                value={rawEmail}
+                onChange={(event) => setRawEmail(event.target.value)}
+                placeholder={"Paste full headers or .eml (redact personal addresses first)"}
+                rows={12}
+                className="mt-3 w-full border border-line bg-ink-2 px-4 py-3 font-mono text-xs text-paper outline-none placeholder:text-muted/40 focus:border-amber/70"
+              />
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <label className="stamp cursor-pointer text-muted hover:text-amber">
+                  Upload .eml
+                  <input
+                    type="file"
+                    accept=".eml,message/rfc822,text/plain"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      void file.text().then((text) => setRawEmail(text)).catch(() => setError("Could not read file"));
+                    }}
+                  />
+                </label>
+                <p className="text-xs text-muted">Processed locally — see docs/phishing-playbook.md</p>
+              </div>
             </div>
           )}
 

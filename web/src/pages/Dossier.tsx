@@ -12,6 +12,7 @@ import { FindingCards } from "../components/FindingCards";
 import { HostCards } from "../components/HostCards";
 import { ExtraIntel } from "../components/ExtraIntel";
 import { HotCveSection } from "../components/HotCveSection";
+import { EmailIntel } from "../components/EmailIntel";
 import { PeopleIntel } from "../components/PeopleIntel";
 import { ReportView } from "../components/ReportView";
 import { SurfaceChips } from "../components/SurfaceChips";
@@ -27,6 +28,7 @@ import type {
 } from "../types";
 
 const SECTIONS = [
+  { id: "email", label: "Email" },
   { id: "surface", label: "Surface" },
   { id: "dns", label: "DNS" },
   { id: "certs", label: "Certs" },
@@ -210,6 +212,9 @@ export function Dossier() {
 
       {bundle ? (
         <>
+          <div id="email">
+            <EmailIntel bundle={bundle} />
+          </div>
           <div id="surface">
             <SurfaceChips bundle={bundle} />
           </div>
