@@ -1,6 +1,8 @@
 export type CollectorName =
   | "dns"
   | "crtsh"
+  | "rdap"
+  | "mail_auth"
   | "github"
   | "shodan"
   | "kev"
@@ -12,14 +14,16 @@ export type CollectorName =
   | "tomba"
   | "phone_enrich"
   | "urlscan"
+  | "urlscan_submit"
   | "leakix"
   | "ipinfo"
   | "greynoise"
   | "abuseipdb"
   | "hibp"
-  | "user_scanner";
+  | "user_scanner"
+  | "virustotal_urls";
 export type CollectorState = "idle" | "running" | "ok" | "skipped" | "error";
-export type InvestigationMode = "domain" | "people" | "both";
+export type InvestigationMode = "domain" | "people" | "both" | "email";
 export type ScanDepth = "quick" | "standard" | "full";
 
 export type CollectorStatus = {
@@ -230,6 +234,55 @@ export type ProfileFinding = {
   entity_id: string;
 };
 
+export type EmailAuthResults = {
+  spf?: string;
+  dkim?: string;
+  dmarc?: string;
+  raw?: string;
+};
+
+export type EmailIncident = {
+  subject?: string;
+  date?: string;
+  message_id?: string;
+  from_address?: string;
+  from_display?: string;
+  from_domain?: string;
+  return_path?: string;
+  return_path_domain?: string;
+  auth_results?: EmailAuthResults;
+  sending_ips?: string[];
+  urls?: string[];
+  url_hosts?: string[];
+  investigation_domains?: string[];
+  lookalike_google?: boolean;
+  has_arc?: boolean;
+  has_x_google?: boolean;
+  fingerprint?: string;
+  entity_id?: string;
+};
+
+export type RdapRecord = {
+  domain: string;
+  registrar?: string;
+  created?: string;
+  updated?: string;
+  expires?: string;
+  nameservers?: string[];
+  status?: string[];
+  rdap_url?: string;
+  entity_id: string;
+};
+
+export type RedirectChain = {
+  start_url: string;
+  final_url?: string;
+  final_host?: string;
+  blocked_reason?: string;
+  hops?: { url: string; status_code: number; location?: string }[];
+  entity_id: string;
+};
+
 export type Bundle = {
   domain: string;
   collected_at: string;
@@ -248,6 +301,10 @@ export type Bundle = {
   leaks?: LeakRecord[];
   vt_domain?: VtDomain | null;
   profile_findings?: ProfileFinding[];
+  email_incident?: EmailIncident | null;
+  rdap?: RdapRecord[];
+  redirect_chains?: RedirectChain[];
+  vt_urls?: Record<string, unknown>[];
 };
 
 export type Correlation = {
@@ -281,14 +338,26 @@ export type ExploitationPath = {
   defender_check?: string;
 };
 
+export type AttackPathStep = {
+  step: string;
+  evidence: string;
+  why_it_matters: string;
+};
+
 export type Analysis = {
   target_summary: string;
   technology_stack: string[];
   relationships: Correlation[];
-  attack_vectors: AttackVector[];
-  high_value_targets: HighValueTarget[];
+  /** Prefer objects; string items are coerced in the UI for LLM shape drift. */
+  attack_vectors: Array<AttackVector | string>;
+  high_value_targets: Array<HighValueTarget | string>;
   recommended_next_steps: string[];
-  exploitation_paths?: ExploitationPath[];
+  exploitation_paths?: Array<ExploitationPath | string>;
+  delivery_assessment?: string;
+  infrastructure_map?: string[];
+  likely_intent?: string;
+  attack_path_steps?: AttackPathStep[];
+  defensive_actions?: string[];
 };
 
 export type TargetRow = {

@@ -377,14 +377,82 @@ def _preserve_status(run_dir: Path, dossier: Phase2Dossier) -> None:
             task.status = "done"
 
 
+def _email_tasks(bundle: Bundle) -> list[Phase2Task]:
+    incident = bundle.email_incident
+    if not incident:
+        return []
+    tasks: list[Phase2Task] = []
+    priority = 1
+    tasks.append(
+        Phase2Task(
+            id="phish:delivery",
+            kind="email_delivery",
+            title="Confirm delivery authentication outcome",
+            why="SPF/DKIM/DMARC and From vs Return-Path decide spoof vs compromised path.",
+            entity_ids=[incident.entity_id],
+            next_action="Record Authentication-Results and sending IPs in the incident ticket.",
+            steps=[
+                f"SPF={incident.auth_results.spf or 'unknown'}; DKIM={incident.auth_results.dkim or 'unknown'}; "
+                f"DMARC={incident.auth_results.dmarc or 'unknown'}.",
+                "Compare From domain to Return-Path domain and display name branding.",
+            ],
+            links=[],
+            priority=priority,
+        )
+    )
+    priority += 1
+    if incident.urls:
+        tasks.append(
+            Phase2Task(
+                id="phish:urls",
+                kind="email_urls",
+                title="Review landing URLs and redirect finals",
+                why="Credential harvest vs spray hinges on the final host after redirects.",
+                entity_ids=[incident.entity_id],
+                next_action="Open URLScan/VT URL rows and note final hosts — do not authenticate.",
+                steps=[
+                    f"Extracted {len(incident.urls)} URL(s); check redirect_chains and url_scans in the dossier.",
+                    "Report domains/IPs to registrar / hosting abuse if confirmed malicious.",
+                ],
+                links=[Phase2Link(label=url[:80], url=url) for url in incident.urls[:3]],
+                priority=priority,
+            )
+        )
+        priority += 1
+    for row in bundle.rdap[:3]:
+        tasks.append(
+            Phase2Task(
+                id=f"phish:rdap:{row.domain}",
+                kind="rdap",
+                title=f"Check registration freshness for {row.domain}",
+                why="Fresh throwaway domains often back phishing landings.",
+                entity_ids=[row.entity_id],
+                next_action="Note registrar, created date, and nameservers for abuse reporting.",
+                steps=[
+                    f"Registrar={row.registrar or 'unknown'}; created={row.created or 'unknown'}.",
+                ],
+                links=[Phase2Link(label="RDAP", url=row.rdap_url)] if row.rdap_url else [],
+                priority=priority,
+            )
+        )
+        priority += 1
+    return tasks
+
+
 def compile_phase2(bundle: Bundle, run_dir: Path, correlations: list[Correlation] | None = None) -> Phase2Dossier:
     del correlations
     mode = bundle.mode or "domain"
     mail = _mail_posture(bundle)
-    services = _service_cards(bundle, run_dir) if mode in {"domain", "both"} and bundle.domain else []
+    services = _service_cards(bundle, run_dir) if mode in {"domain", "both", "email"} and bundle.domain else []
     people = _people(bundle, mail)
     if not mail.spoofable and not people:
         people = []
+    if mode == "email":
+        tasks = _email_tasks(bundle)
+    elif mode in {"domain", "both"}:
+        tasks = _tasks(bundle, mail, services, people)
+    else:
+        tasks = []
     dossier = Phase2Dossier(
         domain=bundle.domain,
         generated_at=iso_now(),
@@ -393,7 +461,7 @@ def compile_phase2(bundle: Bundle, run_dir: Path, correlations: list[Correlation
         mail_posture=mail,
         services=services,
         people=people,
-        tasks=_tasks(bundle, mail, services, people) if mode in {"domain", "both"} else [],
+        tasks=tasks,
     )
     _preserve_status(run_dir, dossier)
     return dossier

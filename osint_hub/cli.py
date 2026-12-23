@@ -31,7 +31,7 @@ def _add_investigation_args(parser: argparse.ArgumentParser, *, require_domain: 
         parser.add_argument("domain", nargs="?", default=None, help="Authorized target domain (example.com)")
     else:
         parser.add_argument("domain", nargs="?", default=None, help="Authorized target domain (optional for people mode)")
-    parser.add_argument("--mode", choices=("domain", "people", "both"), default="domain")
+    parser.add_argument("--mode", choices=("domain", "people", "both", "email"), default="domain")
     parser.add_argument("--email", action="append", default=[], help="People-mode email seed (repeatable)")
     parser.add_argument("--username", action="append", default=[], help="People-mode username seed (repeatable)")
     parser.add_argument("--scan-depth", choices=("quick", "standard", "full"), default="standard")
@@ -39,6 +39,12 @@ def _add_investigation_args(parser: argparse.ArgumentParser, *, require_domain: 
         "--allow-loud",
         action="store_true",
         help="Allow User Scanner modules that may notify a target (also requires PEOPLE_SCAN_ALLOW_LOUD=true)",
+    )
+    parser.add_argument(
+        "--eml",
+        type=Path,
+        default=None,
+        help="Raw .eml / headers file for --mode email",
     )
     parser.add_argument("--out", type=Path, default=None, help="Runs parent directory (default: ./runs)")
 
@@ -94,6 +100,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _request_from_args(args: argparse.Namespace):
     settings = load_settings()
+    raw_email = None
+    eml_path = getattr(args, "eml", None)
+    if eml_path is not None:
+        raw_email = Path(eml_path).read_text(encoding="utf-8", errors="replace")
     return validate_investigation_request(
         mode=args.mode,
         domain=args.domain,
@@ -103,6 +113,7 @@ def _request_from_args(args: argparse.Namespace):
         allow_loud=args.allow_loud,
         max_emails=settings.people_scan_max_emails,
         max_usernames=settings.people_scan_max_usernames,
+        raw_email=raw_email,
     ), settings
 
 

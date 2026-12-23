@@ -1,103 +1,100 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../api";
-import type { RunSummary } from "../types";
+import { FileSearch, Plus, Search } from "lucide-react";
+import { useHub } from "../hooks/useHub";
+import { formatDateTime, runLabel } from "../lib/format";
+import { Modal } from "./ui/Modal";
 
-export function CommandPalette() {
+export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} label="Search dossiers" className="mt-[14vh] max-w-xl">
+      <Palette onClose={onClose} />
+    </Modal>
+  );
+}
+
+function Palette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const { runs, refreshRuns } = useHub();
   const [query, setQuery] = useState("");
-  const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [active, setActive] = useState(0);
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((value) => !value);
-      }
-      if (event.key === "Escape") setOpen(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEffect(() => void refreshRuns(), [refreshRuns]);
 
-  useEffect(() => {
-    if (!open) return;
-    api
-      .runs()
-      .then((payload) => setRuns(payload.runs))
-      .catch(() => setRuns([]));
-    setQuery("");
-  }, [open]);
-
-  const filtered = useMemo(() => {
+  const options = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return runs.slice(0, 8);
-    return runs
-      .filter(
-        (run) =>
-          run.run_id.toLowerCase().includes(needle) ||
-          (run.domain ?? "").toLowerCase().includes(needle),
-      )
-      .slice(0, 8);
+    const matches = (runs ?? [])
+      .filter((run) => [run.run_id, run.domain, run.target_label].some((text) => text?.toLowerCase().includes(needle)))
+      .slice(0, 8)
+      .map((run) => ({
+        id: run.run_id,
+        label: runLabel(run),
+        detail: formatDateTime(run.started_at),
+        to: `/runs/${run.run_id}`,
+        icon: FileSearch,
+      }));
+    const create = { id: "new", label: "New investigation", detail: "", to: "/", icon: Plus };
+    return needle && !"new investigation".includes(needle) ? matches : [create, ...matches];
   }, [query, runs]);
 
-  if (!open) return null;
+  const current = Math.min(active, options.length - 1);
+
+  function choose(to: string) {
+    onClose();
+    navigate(to);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (!options.length) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((current + step + options.length) % options.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      choose(options[current].to);
+    }
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-start justify-center bg-ink/70 px-4 pt-[18vh] backdrop-blur-sm"
-      onClick={() => setOpen(false)}
-    >
-      <div
-        className="w-full max-w-lg border border-line bg-ink-2 shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="border-b border-line px-4 py-3">
-          <p className="stamp text-muted">Jump to dossier</p>
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Domain or run id"
-            className="mt-2 w-full bg-transparent font-mono text-sm text-paper outline-none placeholder:text-muted/60"
-          />
-        </div>
-        <ul className="max-h-72 overflow-auto py-2">
-          <li>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:bg-ink-3"
-              onClick={() => {
-                setOpen(false);
-                navigate("/");
-                window.setTimeout(() => document.getElementById("domain-input")?.focus(), 40);
-              }}
-            >
-              <span>New investigation</span>
-              <span className="stamp text-muted">Launch</span>
-            </button>
-          </li>
-          {filtered.map((run) => (
-            <li key={run.run_id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-ink-3"
-                onClick={() => {
-                  setOpen(false);
-                  navigate(`/runs/${run.run_id}`);
-                }}
-              >
-                <span className="font-mono text-sm">{run.target_label ?? run.domain ?? run.run_id}</span>
-                <span className="font-mono text-[11px] text-muted">{run.started_at ?? run.run_id}</span>
-              </button>
-            </li>
-          ))}
-          {filtered.length === 0 && (
-            <li className="px-4 py-3 text-sm text-muted">No matching dossiers.</li>
-          )}
-        </ul>
+    <div>
+      <div className="flex items-center gap-3 border-b border-line px-4">
+        <Search className="size-4 shrink-0 text-fg-3" aria-hidden />
+        <input
+          autoFocus
+          role="combobox"
+          aria-expanded
+          aria-controls="palette-options"
+          aria-activedescendant={options.length ? `palette-${current}` : undefined}
+          aria-label="Search dossiers"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="Search by target or run ID"
+          className="min-h-12 min-w-0 flex-1 bg-transparent outline-none placeholder:text-fg-3"
+        />
       </div>
+      <ul id="palette-options" role="listbox" aria-label="Results" className="max-h-80 overflow-y-auto p-2">
+        {options.map((option, index) => (
+          <li
+            key={option.id}
+            id={`palette-${index}`}
+            role="option"
+            aria-selected={index === current}
+            onPointerMove={() => setActive(index)}
+            onClick={() => choose(option.to)}
+            className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 ${index === current ? "bg-hover" : ""}`}
+          >
+            <option.icon className="size-4 shrink-0 text-fg-3" aria-hidden />
+            <span className="min-w-0 truncate">{option.label}</span>
+            <span className="ml-auto shrink-0 text-xs text-fg-3">{option.detail}</span>
+          </li>
+        ))}
+      </ul>
+      {options.length === 0 && <p className="px-5 pb-5 pt-2 text-fg-3">No dossiers match “{query}”.</p>}
     </div>
   );
 }

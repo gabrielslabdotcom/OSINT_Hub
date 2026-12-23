@@ -1,109 +1,85 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
-import type { HubStatus } from "../types";
+import { useState } from "react";
+import { Check, Minus } from "lucide-react";
+import { useHub } from "../hooks/useHub";
+import { Button } from "./ui/Button";
+import { Modal } from "./ui/Modal";
 
-function Pill({
-  label,
-  ok,
-  hint,
-}: {
-  label: string;
-  ok: boolean;
-  hint: string;
-}) {
+/** Compact source count that opens the full readiness list. */
+export function StatusRail() {
+  const { status, statusError } = useHub();
+  const [open, setOpen] = useState(false);
+
+  if (!status) {
+    return <p className="px-2.5 py-2 text-fg-3">{statusError ? "Source status unavailable" : "Checking sources…"}</p>;
+  }
+
+  const sources = Object.entries(status.collectors);
+  const ready = sources.filter(([, row]) => row.configured).length;
+  const { local, claude } = status.llm;
+
   return (
-    <span
-      title={hint}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] ${
-        ok ? "border-teal/30 text-teal" : "border-line text-muted"
-      }`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-teal" : "bg-muted/50"}`} />
-      {label}
-    </span>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="w-full rounded-md px-2.5 py-2 text-left text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+      >
+        {ready} of {sources.length} sources ready
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} label="Source readiness" className="max-w-lg">
+        <div className="max-h-[80dvh] overflow-y-auto p-5">
+          <h2 className="text-base font-semibold">Source readiness</h2>
+          <p className="mt-1 text-fg-3">{status.env_hint} Sources that are not ready are skipped.</p>
+
+          <h3 className="mt-5 font-medium">Analysis models</h3>
+          <ul className="mt-1 divide-y divide-line">
+            <Row
+              label={local?.label ?? "Ollama"}
+              ready={Boolean(local?.reachable)}
+              detail={local?.reachable ? (local.model ?? "Ready") : "Not reachable. Check OLLAMA_BASE_URL."}
+            />
+            <Row
+              label={claude?.label ?? "Claude"}
+              ready={Boolean(claude?.reachable)}
+              detail={
+                claude?.reachable
+                  ? (claude.model ?? "Ready")
+                  : claude?.configured
+                    ? "Install the web extra"
+                    : "Needs ANTHROPIC_API_KEY"
+              }
+            />
+          </ul>
+
+          <h3 className="mt-5 font-medium">Collectors</h3>
+          <ul className="mt-1 divide-y divide-line">
+            {sources.map(([name, row]) => (
+              <Row
+                key={name}
+                label={row.label}
+                ready={row.configured}
+                detail={
+                  row.configured ? "Ready" : name === "user_scanner" ? "Install the people extra" : "Needs a key in .env"
+                }
+              />
+            ))}
+          </ul>
+          <div className="mt-5 flex justify-end">
+            <Button onClick={() => setOpen(false)}>Close</Button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }
 
-export function StatusRail({ compact = false }: { compact?: boolean }) {
-  const [status, setStatus] = useState<HubStatus | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .status()
-      .then((value) => {
-        if (!cancelled) setStatus(value);
-      })
-      .catch(() => {
-        if (!cancelled) setStatus(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!status) {
-    return <span className="stamp text-muted">keys in .env</span>;
-  }
-
-  const github = status.collectors.github;
-  const shodan = status.collectors.shodan;
-  const ollama = status.llm.local;
-  const claude = status.llm.claude;
-  const extras = Object.entries(status.collectors).filter(
-    ([name, row]) => !["dns", "crtsh", "github", "shodan", "kev", "user_scanner"].includes(name) && row.needs_key,
-  );
-  const userScanner = status.collectors.user_scanner;
-
+function Row({ label, ready, detail }: { label: string; ready: boolean; detail: string }) {
+  const Icon = ready ? Check : Minus;
   return (
-    <div className={`flex flex-wrap items-center gap-1.5 ${compact ? "" : "mt-3"}`}>
-      <Pill
-        label="GitHub"
-        ok={Boolean(github?.configured)}
-        hint={github?.configured ? "GITHUB_TOKEN is set" : "Add GITHUB_TOKEN to .env"}
-      />
-      <Pill
-        label="Shodan"
-        ok={Boolean(shodan?.configured)}
-        hint={shodan?.configured ? "SHODAN_API_KEY is set" : "Add SHODAN_API_KEY to .env"}
-      />
-      <Pill
-        label="User Scanner"
-        ok={Boolean(userScanner?.configured)}
-        hint={
-          userScanner?.configured
-            ? "user-scanner is installed"
-            : "Install with pip install -e '.[web,people]'"
-        }
-      />
-      {extras.map(([name, row]) => (
-        <Pill
-          key={name}
-          label={row.label}
-          ok={Boolean(row.configured)}
-          hint={row.configured ? `${row.label} key is set` : `Add the ${row.label} key to .env`}
-        />
-      ))}
-      <Pill
-        label="Ollama"
-        ok={Boolean(ollama?.reachable)}
-        hint={
-          ollama?.reachable
-            ? `Reachable (${ollama.model ?? "local"})`
-            : "Ollama not reachable — check OLLAMA_BASE_URL and OLLAMA_API_KEY"
-        }
-      />
-      <Pill
-        label="Claude"
-        ok={Boolean(claude?.reachable)}
-        hint={
-          !claude?.configured
-            ? "Add ANTHROPIC_API_KEY to .env"
-            : claude?.reachable
-              ? "ANTHROPIC_API_KEY is set"
-              : "Install the Anthropic SDK: pip install -e '.[web]'"
-        }
-      />
-    </div>
+    <li className="flex items-center gap-2.5 py-2">
+      <Icon className={`size-4 shrink-0 ${ready ? "text-ok" : "text-fg-3"}`} aria-hidden />
+      <span>{label}</span>
+      <span className="ml-auto text-right text-fg-3">{detail}</span>
+    </li>
   );
 }

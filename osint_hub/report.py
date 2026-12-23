@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from osint_hub.correlate import correlate, extra_txt_hints
 from osint_hub.models import Bundle, Correlation, HotCveMatch
-from osint_hub.util import dump_model, write_json
+from osint_hub.util import dump_model, read_json, write_json
 
 
 def _plain(value: object, *, limit: int = 400) -> str:
@@ -42,11 +43,37 @@ def _append_hot_cve(sections: list[str], hit: HotCveMatch) -> None:
         sections.append("    Possible product overlap — confirm version/patch; not a verified CVE on this host.")
 
 
-def build_report(bundle: Bundle, correlations: list[Correlation] | None = None) -> str:
+def _collector_execution_section(rows: list[dict[str, Any]] | None) -> list[str]:
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## Collector execution",
+        "  status=ok with records=0 means the collector ran but found nothing (API keys were used where required).",
+        "  status=skipped usually means a missing API key — see error column.",
+    ]
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = _one_line(row.get("name") or "unknown")
+        status = _one_line(row.get("status") or "unknown")
+        records = row.get("records", 0)
+        err = row.get("error")
+        tail = f", error={_one_line(err, limit=120)}" if err else ""
+        lines.append(f"  {name}: status={status}, records={records}{tail}")
+    return lines
+
+
+def build_report(
+    bundle: Bundle,
+    correlations: list[Correlation] | None = None,
+    *,
+    collector_rows: list[dict[str, Any]] | None = None,
+) -> str:
     correlations = correlations if correlations is not None else correlate(bundle)
     label = bundle.target_label or bundle.domain or "unknown"
     mode = bundle.mode or "domain"
-    has_domain = mode in {"domain", "both"} and bool(bundle.domain)
+    has_domain = mode in {"domain", "both", "email"} and bool(bundle.domain)
     sections: list[str] = [
         f"# OSINT Report: {_one_line(label)}",
         f"Target: {_one_line(label)}",
@@ -54,6 +81,75 @@ def build_report(bundle: Bundle, correlations: list[Correlation] | None = None) 
         f"Collection Date: {_one_line(bundle.collected_at)}",
         "",
     ]
+    sections.extend(_collector_execution_section(collector_rows))
+
+    incident = bundle.email_incident
+    if incident:
+        sections.append("## Email incident (delivery)")
+        sections.append(f"  Subject: {_one_line(incident.subject, limit=300)}")
+        sections.append(f"  Date: {_one_line(incident.date)}")
+        sections.append(f"  Message-ID: {_one_line(incident.message_id, limit=300)}")
+        sections.append(
+            f"  From: {_one_line(incident.from_display)} <{_one_line(incident.from_address)}> "
+            f"domain={_one_line(incident.from_domain)}"
+        )
+        sections.append(
+            f"  Return-Path: {_one_line(incident.return_path)} domain={_one_line(incident.return_path_domain)}"
+        )
+        auth = incident.auth_results
+        sections.append(
+            f"  Auth: spf={_one_line(auth.spf or 'unknown')} dkim={_one_line(auth.dkim or 'unknown')} "
+            f"dmarc={_one_line(auth.dmarc or 'unknown')}"
+        )
+        if incident.sending_ips:
+            sections.append(f"  Sending IPs: {', '.join(_one_line(ip) for ip in incident.sending_ips)}")
+        sections.append(
+            f"  Lookalike Google display: {incident.lookalike_google}  "
+            f"ARC={incident.has_arc}  X-Google={incident.has_x_google}"
+        )
+        if incident.investigation_domains:
+            sections.append(
+                "  Investigation domains: "
+                + ", ".join(_one_line(item) for item in incident.investigation_domains)
+            )
+        sections.append(f"  Fingerprint: {_one_line(incident.fingerprint)}")
+        sections.append("")
+
+        sections.append("## Phishing URLs")
+        if not incident.urls and not bundle.redirect_chains:
+            sections.append("  (none extracted)")
+        for url in incident.urls:
+            sections.append(f"  URL: {_one_line(url, limit=500)}")
+        for chain in bundle.redirect_chains:
+            hops = " -> ".join(_one_line(hop.url, limit=120) for hop in chain.hops[:6]) or _one_line(chain.start_url)
+            sections.append(
+                f"  Redirect: {_one_line(chain.start_url, limit=200)} => {_one_line(chain.final_url, limit=200)} "
+                f"(host={_one_line(chain.final_host)})"
+            )
+            if hops:
+                sections.append(f"    hops: {hops}")
+            if chain.blocked_reason:
+                sections.append(f"    final URL not requested: {_one_line(chain.blocked_reason)}")
+        for row in bundle.vt_urls:
+            if not isinstance(row, dict):
+                continue
+            sections.append(
+                f"  VT URL: {_one_line(row.get('url'), limit=300)}  "
+                f"malicious={row.get('malicious', 0)} suspicious={row.get('suspicious', 0)}"
+            )
+        sections.append("")
+
+    if bundle.rdap:
+        sections.append("## RDAP / registration")
+        for row in bundle.rdap:
+            sections.append(
+                f"  {_one_line(row.domain)}  registrar={_one_line(row.registrar or 'unknown')}  "
+                f"created={_one_line(row.created or 'unknown')}  expires={_one_line(row.expires or 'unknown')}"
+            )
+            if row.nameservers:
+                sections.append("    NS: " + ", ".join(_one_line(ns) for ns in row.nameservers[:8]))
+        sections.append("")
+
     if has_domain:
         sections.append("## DNS Records")
     if has_domain and not bundle.dns_records:
@@ -107,7 +203,9 @@ def build_report(bundle: Bundle, correlations: list[Correlation] | None = None) 
         shared = [host for host in bundle.hosts if not host.in_scope or not host.services]
         services = [svc for host in attributed for svc in host.services if svc.in_scope]
         if not services:
-            sections.append("  (none attributed to this domain — collector skipped, no hits, or shared/CDN only)")
+            sections.append(
+                "  (none attributed — no resolvable A/AAAA for Shodan host lookup and no in-scope service banners)"
+            )
         for host in attributed:
             org = f"  org={_one_line(host.org)}" if host.org else ""
             asn = f"  asn={_one_line(host.asn)}" if host.asn else ""
@@ -134,7 +232,10 @@ def build_report(bundle: Bundle, correlations: list[Correlation] | None = None) 
         sections.append("")
         sections.append("## Hot / known-exploited CVEs")
         if not bundle.hosts:
-            sections.append("  Hot CVE matching needs internet-facing service data — set `SHODAN_API_KEY`.")
+            sections.append(
+                "  (no attributed hosts — Hot CVE matching needs resolvable services; "
+                "check Collector execution for Shodan status)"
+            )
         elif not bundle.hot_cves:
             sections.append("  (none matched against CISA KEV)")
         else:
@@ -237,7 +338,11 @@ def write_report(run_dir: Path, bundle: Bundle) -> tuple[Path, Path, list[Correl
 
     correlations = correlate(bundle)
     write_json(run_dir / "correlations.json", [dump_model(item) for item in correlations])
-    markdown = build_report(bundle, correlations)
+    manifest_path = run_dir / "manifest.json"
+    manifest = read_json(manifest_path) if manifest_path.is_file() else {}
+    collectors = manifest.get("collectors") if isinstance(manifest, dict) else None
+    collector_rows = collectors if isinstance(collectors, list) else None
+    markdown = build_report(bundle, correlations, collector_rows=collector_rows)
     report_path = run_dir / "report.md"
     report_path.write_text(markdown, encoding="utf-8")
     write_phase2(run_dir, bundle, correlations)

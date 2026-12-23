@@ -8,6 +8,7 @@ from typing import Any
 from rich.console import Console
 from rich.table import Table
 
+from osint_hub.analyze import normalize_analysis
 from osint_hub.util import read_json, write_json
 
 console = Console()
@@ -19,7 +20,7 @@ def load_best_analysis(run_dir: Path) -> tuple[str, dict[str, Any]]:
         path = run_dir / f"analysis_{provider}.json"
         if path.is_file():
             console.print(f"[dim]Using {provider} analysis[/dim]")
-            return provider, read_json(path)
+            return provider, normalize_analysis(read_json(path))
     raise FileNotFoundError("No analysis_*.json found. Run `osint-hub analyze` first.")
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from dotenv import dotenv_values, load_dotenv
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
 from osint_hub import util
@@ -19,19 +19,15 @@ def _empty_to_none(value: str | None) -> str | None:
 
 
 def _load_env_file() -> None:
-    """Load `.env` without overriding real shell secrets.
+    """Load the package repo `.env` (never parent directories).
 
-    Empty placeholders (``KEY=``) are treated as unset so filling a key in
-    `.env` is picked up on the next `load_settings()` call.
-    """
+  Values in the repo `.env` override the process environment so updating keys
+  on disk takes effect on the next `load_settings()` call without hunting stale
+  shell exports (a common cause of Claude ``invalid x-api-key`` in the web UI).
+  """
     env_path = util.find_env_file()
     if env_path:
-        load_dotenv(env_path, override=False)
-        for key, value in dotenv_values(env_path).items():
-            if not key or value is None:
-                continue
-            if not (os.environ.get(key) or "").strip() and value.strip():
-                os.environ[key] = value
+        load_dotenv(env_path, override=True)
     else:
         load_dotenv(override=False)
 

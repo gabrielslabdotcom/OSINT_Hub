@@ -1,58 +1,37 @@
 import type { TargetRow } from "../types";
-import { Empty } from "./DnsTable";
+import { Badge, levelTone } from "./ui/Badge";
+import { Section } from "./ui/Card";
+import { DataTable } from "./ui/DataTable";
 
-function rankClass(value: string): string {
-  const lower = value.toLowerCase();
-  if (lower === "high") return "text-rust";
-  if (lower === "medium") return "text-amber";
-  return "text-muted";
-}
+const LEVELS = ["low", "medium", "high"];
+const levelRank = (level: string) => LEVELS.indexOf(level.toLowerCase());
 
-export function TargetList({ targets }: { targets: TargetRow[] | null }) {
-  if (!targets || targets.length === 0) {
-    return (
-      <Empty
-        title="No target list"
-        body="Build targets after an analysis JSON exists. The ranking uses confidence + impact from the LLM brief."
-      />
-    );
-  }
-
+export function TargetList({ targets }: { targets: TargetRow[] }) {
   return (
-    <section>
-      <h2 className="stamp text-teal">Prioritized targets</h2>
-      <div className="mt-4 overflow-x-auto border border-line">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="bg-ink-3">
-            <tr className="stamp text-muted">
-              <th className="px-3 py-2 font-medium">#</th>
-              <th className="px-3 py-2 font-medium">Vector</th>
-              <th className="px-3 py-2 font-medium">Target</th>
-              <th className="px-3 py-2 font-medium">Conf</th>
-              <th className="px-3 py-2 font-medium">Impact</th>
-            </tr>
-          </thead>
-          <tbody>
-            {targets.map((row) => (
-              <tr key={`${row.priority}-${row.vector}`} className="border-t border-line/80 align-top">
-                <td className="px-3 py-2 font-mono text-amber">{row.priority}</td>
-                <td className="px-3 py-2">
-                  <p>{row.vector}</p>
-                  <p className="mt-1 text-xs text-muted">{row.rationale}</p>
-                  {row.next_action && (
-                    <p className="mt-1 text-xs text-amber/80">Next: {row.next_action}</p>
-                  )}
-                </td>
-                <td className="px-3 py-2 font-mono text-xs">{row.target}</td>
-                <td className={`px-3 py-2 font-mono text-xs ${rankClass(row.confidence)}`}>
-                  {row.confidence}
-                </td>
-                <td className={`px-3 py-2 font-mono text-xs ${rankClass(row.impact)}`}>{row.impact}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <Section title="Ranked targets" count={targets.length} description="Ordered by the confidence and impact in the analysis.">
+      <DataTable
+        label="Ranked targets"
+        rows={targets}
+        rowKey={(row, index) => `${row.priority}-${index}`}
+        columns={[
+          { id: "priority", header: "#", sort: (row) => row.priority, cell: (row) => row.priority, className: "tabular-nums text-fg-3" },
+          {
+            id: "vector",
+            header: "Vector",
+            className: "min-w-72",
+            cell: (row) => (
+              <>
+                <p className="font-medium">{row.vector}</p>
+                <p className="mt-0.5 text-fg-3">{row.rationale}</p>
+                {row.next_action && <p className="mt-1 text-fg-2">Next: {row.next_action}</p>}
+              </>
+            ),
+          },
+          { id: "target", header: "Target", className: "min-w-40", cell: (row) => <span className="break-all font-mono text-[0.8125rem]">{row.target}</span> },
+          { id: "confidence", header: "Confidence", sort: (row) => levelRank(row.confidence), cell: (row) => <Badge tone={levelTone(row.confidence)}>{row.confidence}</Badge> },
+          { id: "impact", header: "Impact", sort: (row) => levelRank(row.impact), cell: (row) => <Badge tone={levelTone(row.impact)}>{row.impact}</Badge> },
+        ]}
+      />
+    </Section>
   );
 }

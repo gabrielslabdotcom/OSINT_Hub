@@ -126,8 +126,84 @@ class CollectorStatus(BaseModel):
     duration_ms: int | None = None
 
 
-InvestigationMode = Literal["domain", "people", "both"]
+InvestigationMode = Literal["domain", "people", "both", "email"]
 ScanDepth = Literal["quick", "standard", "full"]
+
+
+class EmailAuthResults(BaseModel):
+    spf: str = ""
+    dkim: str = ""
+    dmarc: str = ""
+    raw: str = ""
+
+
+class EmailAttachmentMeta(BaseModel):
+    filename: str = ""
+    content_type: str = ""
+    size: int = 0
+
+
+class EmailIncident(BaseModel):
+    subject: str = ""
+    date: str = ""
+    message_id: str = ""
+    from_address: str = ""
+    from_display: str = ""
+    from_domain: str = ""
+    return_path: str = ""
+    return_path_domain: str = ""
+    auth_results: EmailAuthResults = Field(default_factory=EmailAuthResults)
+    sending_ips: list[str] = Field(default_factory=list)
+    urls: list[str] = Field(default_factory=list)
+    url_hosts: list[str] = Field(default_factory=list)
+    investigation_domains: list[str] = Field(default_factory=list)
+    attachments_meta: list[EmailAttachmentMeta] = Field(default_factory=list)
+    lookalike_google: bool = False
+    has_arc: bool = False
+    has_x_google: bool = False
+    fingerprint: str = ""
+    entity_id: str = ""
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.entity_id:
+            mid = (self.message_id or self.fingerprint or "unknown").strip()
+            self.entity_id = f"email:{mid[:120]}"
+
+
+class RdapRecord(BaseModel):
+    domain: str
+    handle: str = ""
+    registrar: str = ""
+    created: str = ""
+    updated: str = ""
+    expires: str = ""
+    nameservers: list[str] = Field(default_factory=list)
+    status: list[str] = Field(default_factory=list)
+    rdap_url: str = ""
+    entity_id: str = ""
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.entity_id:
+            self.entity_id = f"rdap:{self.domain}"
+
+
+class RedirectHop(BaseModel):
+    url: str
+    status_code: int = 0
+    location: str = ""
+
+
+class RedirectChain(BaseModel):
+    start_url: str
+    final_url: str = ""
+    hops: list[RedirectHop] = Field(default_factory=list)
+    final_host: str = ""
+    blocked_reason: str = ""
+    entity_id: str = ""
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.entity_id:
+            self.entity_id = f"redirect:{self.start_url}"
 
 
 class Manifest(BaseModel):
@@ -261,6 +337,8 @@ class InvestigationRequest(BaseModel):
     usernames: list[str] = Field(default_factory=list)
     scan_depth: ScanDepth = "standard"
     allow_loud: bool = False
+    raw_email: str | None = None
+    email_urls: list[str] = Field(default_factory=list)
 
 
 class Bundle(BaseModel):
@@ -281,6 +359,10 @@ class Bundle(BaseModel):
     leaks: list[LeakRecord] = Field(default_factory=list)
     vt_domain: VtDomain | None = None
     profile_findings: list[ProfileFinding] = Field(default_factory=list)
+    email_incident: EmailIncident | None = None
+    rdap: list[RdapRecord] = Field(default_factory=list)
+    redirect_chains: list[RedirectChain] = Field(default_factory=list)
+    vt_urls: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class CollectorResult(BaseModel):

@@ -78,7 +78,66 @@ Rules:
 - Write at most 6 exploitation_paths for the highest-value attributed findings (confirmed KEV, distinctive suspected fingerprint, in-scope VPN/OWA/Jenkins, Hunter+HIBP mailbox, LeakIX event type).
 - Sequences are operator playbooks: order of recon, identity reuse against THIS portal, patch/exposure confirmation. No payloads, PoCs, Nuclei, Metasploit, exploit commands, or curl exploit bodies.
 - Stay within authorized reconnaissance: do not invent exploits or payloads.
+- If the report's Collector execution section shows a collector status=ok, do not recommend setting that collector's API key — records=0 means no hits, not a missing key.
 - Return ONLY valid JSON. No markdown, no explanation outside the JSON.
+"""
+
+SYSTEM_PROMPT_PHISHING = """You are a phishing incident analyst performing authorized email OSINT.
+You receive a consolidated report about a suspicious message (delivery headers, URLs, domain/IP intel)
+plus deterministic correlations. Reconstruct the attack path from delivery to likely intent.
+
+Return a JSON object with this exact structure:
+{
+  "delivery_assessment": "One paragraph on SPF/DKIM/DMARC, From vs Return-Path, and sending IPs",
+  "infrastructure_map": ["key infra facts with domains/IPs"],
+  "likely_intent": "credential_harvest|deliverability_spray|malware|follow_on|unknown — with short rationale",
+  "attack_path_steps": [
+    {
+      "step": "short name",
+      "evidence": "cite headers, URLs, RDAP, URLScan, or entity ids from the report",
+      "why_it_matters": "operator relevance"
+    }
+  ],
+  "relationships": [
+    {
+      "data_points": ["source A", "source B"],
+      "relationship": "connection",
+      "offensive_relevance": "why this matters"
+    }
+  ],
+  "defensive_actions": ["ordered defender / reporting actions — no exploit steps"],
+  "recommended_next_steps": ["ordered recon follow-ups against cited findings"],
+  "target_summary": "One paragraph campaign summary",
+  "technology_stack": ["infra / mail / hosting notes"],
+  "attack_vectors": [
+    {
+      "vector": "name of the phishing / delivery vector",
+      "target": "domain, URL host, mailbox, or sending IP from ENTITY SUMMARY",
+      "confidence": "high/medium/low",
+      "impact": "high/medium/low",
+      "rationale": "why this vector matters",
+      "prerequisites": "what the analyst needs next"
+    }
+  ],
+  "high_value_targets": [
+    {
+      "name": "domain, host, or mailbox",
+      "type": "domain/url/ip/mailbox",
+      "value": "why it matters",
+      "access_potential": "what following it could expose"
+    }
+  ],
+  "exploitation_paths": []
+}
+
+Rules:
+- Prefer precomputed correlations; do not invent hosts, CVEs, or URLs.
+- At most 8 attack_path_steps and 6 relationships.
+- attack_vectors and high_value_targets MUST be arrays of objects with the fields above — never bare strings.
+- Keep each string under 400 characters.
+- Sequences and next steps are intelligence/reporting only — no payloads, PoCs, or exploit commands.
+- If Collector execution shows status=ok, do not claim that API key is missing.
+- Return ONLY valid JSON.
 """
 
 
@@ -95,6 +154,126 @@ def _strip_fences(raw: str) -> str:
     if start != -1 and end != -1 and end > start:
         return cleaned[start : end + 1]
     return cleaned
+
+
+def _coerce_vector(item: Any) -> dict[str, Any] | None:
+    if isinstance(item, dict):
+        vector = str(item.get("vector") or item.get("name") or "").strip()
+        if not vector:
+            return None
+        return {
+            "vector": vector,
+            "target": str(item.get("target") or ""),
+            "confidence": str(item.get("confidence") or "low"),
+            "impact": str(item.get("impact") or "low"),
+            "rationale": str(item.get("rationale") or ""),
+            "prerequisites": str(item.get("prerequisites") or ""),
+        }
+    if isinstance(item, str) and item.strip():
+        return {
+            "vector": item.strip(),
+            "target": "",
+            "confidence": "low",
+            "impact": "low",
+            "rationale": "",
+            "prerequisites": "",
+        }
+    return None
+
+
+def _coerce_relationship(item: Any) -> dict[str, Any] | None:
+    if isinstance(item, dict):
+        return {
+            "data_points": [str(p) for p in (item.get("data_points") or []) if p],
+            "relationship": str(item.get("relationship") or ""),
+            "offensive_relevance": str(item.get("offensive_relevance") or ""),
+        }
+    if isinstance(item, str) and item.strip():
+        return {"data_points": [], "relationship": item.strip(), "offensive_relevance": ""}
+    return None
+
+
+def _coerce_hvt(item: Any) -> dict[str, Any] | None:
+    if isinstance(item, dict):
+        name = str(item.get("name") or "").strip()
+        if not name:
+            return None
+        return {
+            "name": name,
+            "type": str(item.get("type") or "unknown"),
+            "value": str(item.get("value") or ""),
+            "access_potential": str(item.get("access_potential") or ""),
+        }
+    if isinstance(item, str) and item.strip():
+        return {"name": item.strip(), "type": "unknown", "value": "", "access_potential": ""}
+    return None
+
+
+def _coerce_path(item: Any) -> dict[str, Any] | None:
+    if isinstance(item, dict):
+        finding = str(item.get("finding") or "").strip()
+        if not finding:
+            return None
+        return {
+            "finding": finding,
+            "entity_ids": [str(x) for x in (item.get("entity_ids") or []) if x],
+            "attacker_goal": str(item.get("attacker_goal") or ""),
+            "sequence": [str(s) for s in (item.get("sequence") or []) if s],
+            "if_successful": str(item.get("if_successful") or ""),
+            "defender_check": str(item.get("defender_check") or ""),
+        }
+    if isinstance(item, str) and item.strip():
+        return {
+            "finding": item.strip(),
+            "entity_ids": [],
+            "attacker_goal": "",
+            "sequence": [],
+            "if_successful": "",
+            "defender_check": "",
+        }
+    return None
+
+
+def _coerce_attack_path_step(item: Any) -> dict[str, Any] | None:
+    if isinstance(item, dict):
+        step = str(item.get("step") or "").strip()
+        if not step:
+            return None
+        return {
+            "step": step,
+            "evidence": str(item.get("evidence") or ""),
+            "why_it_matters": str(item.get("why_it_matters") or ""),
+        }
+    if isinstance(item, str) and item.strip():
+        return {"step": item.strip(), "evidence": "", "why_it_matters": ""}
+    return None
+
+
+def normalize_analysis(result: dict[str, Any]) -> dict[str, Any]:
+    """Coerce LLM shape drift so consumers can safely call .get on nested objects."""
+    out = dict(result)
+    out["attack_vectors"] = [
+        row for row in (_coerce_vector(item) for item in (result.get("attack_vectors") or [])) if row
+    ]
+    out["relationships"] = [
+        row for row in (_coerce_relationship(item) for item in (result.get("relationships") or [])) if row
+    ]
+    out["high_value_targets"] = [
+        row for row in (_coerce_hvt(item) for item in (result.get("high_value_targets") or [])) if row
+    ]
+    out["exploitation_paths"] = [
+        row for row in (_coerce_path(item) for item in (result.get("exploitation_paths") or [])) if row
+    ]
+    if "attack_path_steps" in result:
+        out["attack_path_steps"] = [
+            row
+            for row in (_coerce_attack_path_step(item) for item in (result.get("attack_path_steps") or []))
+            if row
+        ]
+    for key in ("technology_stack", "recommended_next_steps", "infrastructure_map", "defensive_actions"):
+        if key in result:
+            out[key] = [str(item) for item in (result.get(key) or []) if item]
+    return out
 
 
 def compact_entity_summary(bundle: Bundle) -> dict[str, Any]:
@@ -178,6 +357,49 @@ def compact_entity_summary(bundle: Bundle) -> dict[str, Any]:
             for row in bundle.leaks[:20]
         ],
         "ips": sorted({h.ip for h in bundle.hosts} | {r.value for r in bundle.dns_records if r.rtype in {"A", "AAAA"}}),
+        "email_incident": dump_incident(bundle),
+        "rdap": [
+            {
+                "domain": row.domain,
+                "registrar": row.registrar,
+                "created": row.created,
+                "expires": row.expires,
+                "nameservers": row.nameservers[:8],
+            }
+            for row in bundle.rdap[:10]
+        ],
+        "redirect_chains": [
+            {
+                "start_url": row.start_url,
+                "final_url": row.final_url,
+                "final_host": row.final_host,
+                "hops": len(row.hops),
+            }
+            for row in bundle.redirect_chains[:10]
+        ],
+        "vt_urls": bundle.vt_urls[:10],
+    }
+
+
+def dump_incident(bundle: Bundle) -> dict[str, Any] | None:
+    incident = bundle.email_incident
+    if not incident:
+        return None
+    return {
+        "subject": incident.subject,
+        "from_domain": incident.from_domain,
+        "return_path_domain": incident.return_path_domain,
+        "auth": {
+            "spf": incident.auth_results.spf,
+            "dkim": incident.auth_results.dkim,
+            "dmarc": incident.auth_results.dmarc,
+        },
+        "sending_ips": incident.sending_ips,
+        "urls": incident.urls[:15],
+        "investigation_domains": incident.investigation_domains,
+        "lookalike_google": incident.lookalike_google,
+        "fingerprint": incident.fingerprint,
+        "entity_id": incident.entity_id,
     }
 
 
@@ -196,13 +418,14 @@ def analyze_run(
     corr_path = run_dir / "correlations.json"
     correlations = read_json(corr_path) if corr_path.is_file() else []
 
+    system = SYSTEM_PROMPT_PHISHING if (bundle.mode or "domain") == "email" else SYSTEM_PROMPT
     prompt = (
         f"OSINT REPORT:\n\n{report}\n\n"
         f"---\n\nPRECOMPUTED CORRELATIONS:\n{json.dumps(correlations, indent=2)}\n\n"
         f"---\n\nENTITY SUMMARY:\n{json.dumps(compact_entity_summary(bundle), indent=2)}\n"
     )
     console.print(f"[*] Sending {len(report)} chars to {provider}...")
-    raw = query_llm(prompt, provider=provider, settings=settings, system=SYSTEM_PROMPT)
+    raw = query_llm(prompt, provider=provider, settings=settings, system=system)
     cleaned = _strip_fences(raw)
     try:
         result = json.loads(cleaned)
@@ -217,6 +440,10 @@ def analyze_run(
             "If the file ends mid-object, raise ANTHROPIC_MAX_TOKENS and retry Analyze."
         ) from exc
 
+    if not isinstance(result, dict):
+        raise RuntimeError(f"LLM returned {type(result).__name__}, expected a JSON object")
+    result = normalize_analysis(result)
+
     output_path = run_dir / f"analysis_{provider}.json"
     write_json(output_path, result)
     console.print(f"[green]Analysis saved to {output_path}[/green]")
@@ -228,6 +455,7 @@ def analyze_run(
 
 
 def print_results(result: dict[str, Any]) -> None:
+    result = normalize_analysis(result if isinstance(result, dict) else {})
     console.print("\n" + "=" * 60)
     console.print("TARGET SUMMARY")
     console.print("=" * 60)
@@ -300,8 +528,8 @@ def diff_analyses(run_dir: Path) -> dict[str, Any]:
             + " ".join(f"missing: {path}" for path in missing)
         )
 
-    local = read_json(local_path)
-    claude = read_json(claude_path)
+    local = normalize_analysis(read_json(local_path))
+    claude = normalize_analysis(read_json(claude_path))
     local_vectors = {v.get("vector") for v in local.get("attack_vectors", []) if v.get("vector")}
     claude_vectors = {v.get("vector") for v in claude.get("attack_vectors", []) if v.get("vector")}
     return {

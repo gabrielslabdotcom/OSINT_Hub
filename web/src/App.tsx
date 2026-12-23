@@ -1,22 +1,28 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import { CommandPalette } from "./components/CommandPalette";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Shell } from "./components/Shell";
+import { HubProvider } from "./hooks/useHub";
 import { Dossier } from "./pages/Dossier";
 import { Launch } from "./pages/Launch";
 import { LiveJob } from "./pages/LiveJob";
-import { OpsDossier } from "./pages/OpsDossier";
 
 export default function App() {
   return (
-    <Shell>
-      <CommandPalette />
-      <Routes>
-        <Route path="/" element={<Launch />} />
-        <Route path="/jobs/:jobId" element={<LiveJob />} />
-        <Route path="/runs/:runId" element={<Dossier />} />
-        <Route path="/runs/:runId/ops" element={<OpsDossier />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Shell>
+    <HubProvider>
+      <Shell>
+        <Routes>
+          <Route path="/" element={<Launch />} />
+          <Route path="/jobs/:jobId" element={<LiveJob />} />
+          <Route path="/runs/:runId/ops" element={<OldWorklistLink />} />
+          <Route path="/runs/:runId/:tab?" element={<Dossier />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Shell>
+    </HubProvider>
   );
+}
+
+/** The worklist used to live at /ops. */
+function OldWorklistLink() {
+  const { runId = "" } = useParams();
+  return <Navigate to={`/runs/${encodeURIComponent(runId)}/worklist`} replace />;
 }

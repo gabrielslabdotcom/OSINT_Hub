@@ -1,68 +1,39 @@
 import type { CompareResult } from "../types";
-import { Empty } from "./DnsTable";
+import { Card, Section } from "./ui/Card";
+import { DataTable } from "./ui/DataTable";
 
-export function ComparePanel({ diff }: { diff: CompareResult | null }) {
-  if (!diff) {
-    return (
-      <Empty
-        title="Nothing to compare"
-        body="Run both local and Claude analysis on this dossier to diff attack-vector names."
-      />
-    );
-  }
-
+export function ComparePanel({ diff }: { diff: CompareResult }) {
   return (
-    <section>
-      <h2 className="stamp text-teal">Local vs Claude</h2>
-      <div className="mt-4 overflow-x-auto border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-ink-3 stamp text-muted">
-            <tr>
-              <th className="px-3 py-2 font-medium">Metric</th>
-              <th className="px-3 py-2 font-medium">Local</th>
-              <th className="px-3 py-2 font-medium">Claude</th>
-            </tr>
-          </thead>
-          <tbody>
-            {diff.metrics.map((row) => (
-              <tr key={row.name} className="border-t border-line/80">
-                <td className="px-3 py-2">{row.name}</td>
-                <td className="px-3 py-2 font-mono">{row.local}</td>
-                <td className="px-3 py-2 font-mono">{row.claude}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <Section title="Ollama and Claude compared">
+      <DataTable
+        label="Comparison metrics"
+        rows={diff.metrics}
+        rowKey={(row) => row.name}
+        columns={[
+          { id: "name", header: "Metric", cell: (row) => row.name },
+          { id: "local", header: "Ollama", cell: (row) => row.local, className: "tabular-nums" },
+          { id: "claude", header: "Claude", cell: (row) => row.claude, className: "tabular-nums" },
+        ]}
+      />
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <VectorColumn title="Only Ollama" items={diff.local_only} />
+        <VectorColumn title="Both" items={diff.both} />
+        <VectorColumn title="Only Claude" items={diff.claude_only} />
       </div>
-      <div className="mt-5 grid gap-4 md:grid-cols-3">
-        <VectorColumn title="Local only" items={diff.local_only} />
-        <VectorColumn title="Both" items={diff.both} accent />
-        <VectorColumn title="Claude only" items={diff.claude_only} />
-      </div>
-    </section>
+    </Section>
   );
 }
 
-function VectorColumn({
-  title,
-  items,
-  accent = false,
-}: {
-  title: string;
-  items: string[];
-  accent?: boolean;
-}) {
+function VectorColumn({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="border border-line p-3">
-      <p className={`stamp ${accent ? "text-teal" : "text-muted"}`}>{title}</p>
-      <ul className="mt-3 space-y-1.5">
-        {items.length === 0 && <li className="text-xs text-muted">None</li>}
+    <Card className="p-4">
+      <h3 className="font-medium">{title}</h3>
+      <ul className="mt-2 space-y-1.5 text-fg-2">
+        {items.length === 0 && <li className="text-fg-3">None</li>}
         {items.map((item) => (
-          <li key={item} className="text-sm leading-5">
-            {item}
-          </li>
+          <li key={item}>{item}</li>
         ))}
       </ul>
-    </div>
+    </Card>
   );
 }
