@@ -41,6 +41,10 @@ For `analyze`, choose the model with `--provider local` (the default) or another
 | `--open` | off | Opens a browser tab |
 | `--allow-remote` | off | Allows an address other than localhost. **The console has no login**, so use this only on a network you trust. |
 
+## Options for `settings-password`
+
+Sets the password for [changing AI keys from another device](configuration.md#changing-keys-from-another-device). It asks for the password, so nothing ends up in your shell history. `--remove` deletes it.
+
 ## Examples
 
 ```bash

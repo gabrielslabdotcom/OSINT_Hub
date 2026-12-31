@@ -12,6 +12,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from osint_hub.settings_password import SettingsLock
 from osint_hub.webapp.ai_settings import router as ai_settings_router
 from osint_hub.webapp.api import router
 from osint_hub.webapp.jobs import JobRunner
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.state.jobs = JobRunner()
+    app.state.settings_lock = SettingsLock()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[

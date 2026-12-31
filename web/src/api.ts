@@ -1,5 +1,6 @@
 import type {
   AIService,
+  AISettings,
   Analysis,
   Bundle,
   CompareResult,
@@ -33,6 +34,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return (await response.json()) as T;
 }
+
+// Lets this tab change AI settings on another machine. Never stored, so a reload locks them again.
+let settingsPass = "";
+const withPass = () => ({ headers: { "X-Settings-Pass": settingsPass } });
 
 export const api = {
   status: () => request<HubStatus>("/api/status"),
@@ -79,11 +84,18 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ task_id: taskId, status }),
     }),
-  aiSettings: () => request<{ services: AIService[]; editable: boolean }>("/api/settings/ai"),
+  aiSettings: () => request<AISettings>("/api/settings/ai", withPass()),
+  unlockAISettings: async (password: string) => {
+    const result = await request<{ pass: string }>("/api/settings/ai/unlock", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+    settingsPass = result.pass;
+  },
   saveAIService: (id: string, changes: { api_key?: string; model?: string; base_url?: string }) =>
-    request<AIService>(`/api/settings/ai/${id}`, { method: "PUT", body: JSON.stringify(changes) }),
+    request<AIService>(`/api/settings/ai/${id}`, { method: "PUT", body: JSON.stringify(changes), ...withPass() }),
   checkAIService: (id: string) =>
-    request<{ ok: boolean; message: string; models: string[] }>(`/api/settings/ai/${id}/check`, { method: "POST" }),
+    request<{ ok: boolean; message: string; models: string[] }>(`/api/settings/ai/${id}/check`, { method: "POST", ...withPass() }),
   job: (id: string) => request<JobSnapshot>(`/api/jobs/${id}`),
 };
 

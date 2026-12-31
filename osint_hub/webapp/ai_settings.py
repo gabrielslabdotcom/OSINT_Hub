@@ -1,8 +1,8 @@
 """Read and change AI service settings from the console.
 
-Keys go in but never come back out: responses only say whether one is saved. Changes are
-accepted only from this machine, even with `--allow-remote`, because anyone who can change
-an address could have a saved key sent to a server they control.
+Keys go in but never come back out: responses only say whether one is saved. Changes need
+this machine or, from another device, the settings password. Without that, anyone who can
+reach the console could change an address and have a saved key sent to their own server.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, SecretStr
 from osint_hub.config import AIService, Settings, load_settings, save_env
 from osint_hub.llm import auth_headers, check_service, claude_sdk_available
 from osint_hub.providers import PROVIDERS, Provider
+from osint_hub.settings_password import TooManyAttempts
 
 router = APIRouter(prefix="/settings/ai")
 
@@ -28,6 +29,10 @@ class ServiceBody(BaseModel):
     api_key: SecretStr | None = Field(default=None, max_length=1000)
     model: str | None = Field(default=None, max_length=200)
     base_url: str | None = Field(default=None, max_length=500)
+
+
+class UnlockBody(BaseModel):
+    password: SecretStr = Field(max_length=200)
 
 
 def _is_loopback(host: str | None) -> bool:
@@ -45,9 +50,14 @@ def _is_local_request(request: Request) -> bool:
     return _is_loopback(client) and _is_loopback(request.url.hostname)
 
 
-def _require_local(request: Request) -> None:
-    if not _is_local_request(request):
-        raise HTTPException(status_code=403, detail="AI settings can only be changed on the machine running OSINT Hub.")
+def _can_edit(request: Request, settings: Settings) -> bool:
+    token = request.headers.get("x-settings-pass")
+    return _is_local_request(request) or request.app.state.settings_lock.is_open(token, settings.settings_password_hash)
+
+
+def _require_access(request: Request) -> None:
+    if not _can_edit(request, load_settings()):
+        raise HTTPException(status_code=403, detail="AI settings are locked. Unlock them and try again.")
 
 
 def _provider(provider_id: str) -> Provider:
@@ -122,11 +132,26 @@ def get_ai_settings(request: Request) -> dict[str, Any]:
     settings = load_settings()
     return {
         "services": [_describe(provider, settings) for provider in PROVIDERS.values()],
-        "editable": _is_local_request(request),
+        "editable": _can_edit(request, settings),
+        "has_password": bool(settings.settings_password_hash),
     }
 
 
-@router.put("/{provider_id}", dependencies=[Depends(_require_local)])
+@router.post("/unlock")
+def unlock_ai_settings(body: UnlockBody, request: Request) -> dict[str, str]:
+    stored = load_settings().settings_password_hash
+    if not stored:
+        raise HTTPException(status_code=400, detail="No settings password has been set.")
+    try:
+        token = request.app.state.settings_lock.unlock(body.password.get_secret_value(), stored)
+    except TooManyAttempts as exc:
+        raise HTTPException(status_code=429, detail="Too many wrong passwords. Wait a minute and try again.") from exc
+    if token is None:
+        raise HTTPException(status_code=403, detail="That password is not right.")
+    return {"pass": token}
+
+
+@router.put("/{provider_id}", dependencies=[Depends(_require_access)])
 def put_ai_settings(provider_id: str, body: ServiceBody) -> dict[str, Any]:
     provider = _provider(provider_id)
     changes: dict[str, str] = {}
@@ -151,7 +176,7 @@ def put_ai_settings(provider_id: str, body: ServiceBody) -> dict[str, Any]:
     return _describe(provider, load_settings())
 
 
-@router.post("/{provider_id}/check", dependencies=[Depends(_require_local)])
+@router.post("/{provider_id}/check", dependencies=[Depends(_require_access)])
 def check_ai_settings(provider_id: str) -> dict[str, Any]:
     """Ask the service whether the saved key works. No dossier data is sent."""
     provider = _provider(provider_id)

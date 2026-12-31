@@ -65,6 +65,22 @@ OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=llama3.2
 ```
 
+### Changing keys from another device
+
+On the machine running OSINT Hub, you can change AI keys right away. From any other device, Settings asks for a password that you set once on that machine:
+
+```bash
+osint-hub settings-password
+```
+
+Only a salted hash is saved, as `SETTINGS_PASSWORD_HASH` in `.env`. Unlocking lasts 30 minutes or until you reload the page. Five wrong passwords pause unlocking for a minute. The password protects AI settings only, not dossiers or investigations.
+
+The console uses plain HTTP, so on a network you don't fully trust, connect through SSH to encrypt the password and keys. Run this on your own device, then open `http://localhost:8741`:
+
+```bash
+ssh -L 8741:<address the console listens on>:8741 <user>@<that machine>
+```
+
 ## Limits
 
 | Variable | Default | Limits |
