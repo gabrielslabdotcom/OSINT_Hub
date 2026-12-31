@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { api } from "../api";
@@ -40,18 +40,23 @@ function AIServices() {
   const { refreshStatus } = useHub();
   const [services, setServices] = useState<AIService[] | null>(null);
   const [editable, setEditable] = useState(true);
+  const [hasPassword, setHasPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(useLocation().hash.slice(1) || null);
 
-  useEffect(() => {
-    api.aiSettings().then(
-      (data) => {
-        setServices(data.services);
-        setEditable(data.editable);
-      },
-      (err) => setError(errorText(err, "Could not load AI settings")),
-    );
+  const load = useCallback(async () => {
+    try {
+      const data = await api.aiSettings();
+      setServices(data.services);
+      setEditable(data.editable);
+      setHasPassword(data.has_password);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err, "Could not load AI settings"));
+    }
   }, []);
+
+  useEffect(() => void load(), [load]);
 
   function onSaved(next: AIService) {
     setServices((current) => current?.map((row) => (row.id === next.id ? next : row)) ?? null);
@@ -61,14 +66,10 @@ function AIServices() {
   return (
     <Section
       title="AI services"
-      description="Add a key for any service you want to analyze dossiers with. Keys are saved in the .env file on this machine and are never shown again."
+      description="Add a key for any service you want to analyze dossiers with. Keys are saved in the .env file on the machine running OSINT Hub and are never shown again."
     >
       {error && <Notice tone="critical">{error}</Notice>}
-      {!editable && (
-        <div className="mb-4">
-          <Notice tone="warning">You can only change these on the machine running OSINT Hub.</Notice>
-        </div>
-      )}
+      {!editable && <Locked hasPassword={hasPassword} onChange={load} />}
       {!services && !error && <div role="status" aria-label="Loading AI services" className="h-96 animate-pulse bg-raised/60" />}
       {services && (
         <Card>
@@ -81,12 +82,78 @@ function AIServices() {
                 open={open === service.id}
                 onToggle={() => setOpen(open === service.id ? null : service.id)}
                 onSaved={onSaved}
+                onFailed={load}
               />
             ))}
           </ul>
         </Card>
       )}
     </Section>
+  );
+}
+
+function Locked({ hasPassword, onChange }: { hasPassword: boolean; onChange: () => Promise<void> }) {
+  const id = useId();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const encrypted = window.isSecureContext;
+
+  async function unlock(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      if (hasPassword) await api.unlockAISettings(password);
+      setPassword("");
+      await onChange();
+    } catch (err) {
+      setError(errorText(err, "Could not unlock. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void unlock(event)} className="mb-6 space-y-3 border-l-[3px] border-amber bg-surface px-4 py-4">
+      {hasPassword ? (
+        <>
+          <label htmlFor={id} className="block font-semibold">
+            Enter the settings password to change keys
+          </label>
+          <div className="flex gap-2">
+            <input
+              id={id}
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              className="field min-h-11 max-w-sm"
+            />
+            <Button type="submit" variant="primary" busy={busy} disabled={busy || !password}>
+              Unlock
+            </Button>
+          </div>
+          {!encrypted && (
+            <p className="max-w-prose text-warning">
+              This page is not encrypted. Someone watching your network could read the password and any key you save.
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="font-semibold">Set a settings password to change keys from this device</p>
+          <p className="max-w-prose text-fg-2">
+            On the machine running OSINT Hub, open its folder in a terminal and run this command. Then check again.
+          </p>
+          <code className="block overflow-x-auto font-mono">.venv/bin/osint-hub settings-password</code>
+          <Button type="submit" variant="secondary" busy={busy} disabled={busy}>
+            Check again
+          </Button>
+        </>
+      )}
+      {error && <p role="alert" className="text-critical">{error}</p>}
+    </form>
   );
 }
 
@@ -105,12 +172,14 @@ function ServiceRow({
   open,
   onToggle,
   onSaved,
+  onFailed,
 }: {
   service: AIService;
   editable: boolean;
   open: boolean;
   onToggle: () => void;
   onSaved: (next: AIService) => void;
+  onFailed: () => Promise<void>;
 }) {
   const panel = useId();
   const state = stateOf(service);
@@ -134,7 +203,7 @@ function ServiceRow({
         <ChevronDown className={`size-5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       <div id={panel} hidden={!open}>
-        {open && <ServiceForm service={service} editable={editable} onSaved={onSaved} />}
+        {open && <ServiceForm service={service} editable={editable} onSaved={onSaved} onFailed={onFailed} />}
       </div>
     </li>
   );
@@ -144,10 +213,13 @@ function ServiceForm({
   service,
   editable,
   onSaved,
+  onFailed,
 }: {
   service: AIService;
   editable: boolean;
   onSaved: (next: AIService) => void;
+  /** Reloads the settings, which shows the unlock form if the pass ran out. */
+  onFailed: () => Promise<void>;
 }) {
   const id = useId();
   const [key, setKey] = useState("");
@@ -198,6 +270,7 @@ function ServiceForm({
       } else setResult({ tone: "neutral", text: `Connected. ${service.label} is ready to use.` });
     } catch (err) {
       setResult({ tone: "critical", text: errorText(err, "Could not save. Try again.") });
+      void onFailed();
     } finally {
       setBusy(null);
     }
@@ -212,6 +285,7 @@ function ServiceForm({
       setResult({ tone: "neutral", text: "Key removed from .env." });
     } catch (err) {
       setResult({ tone: "critical", text: errorText(err, "Could not remove the key. Try again.") });
+      void onFailed();
     } finally {
       setBusy(null);
     }

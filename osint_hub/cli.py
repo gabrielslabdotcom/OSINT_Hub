@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import getpass
 import sys
 from pathlib import Path
 
@@ -11,12 +12,14 @@ from rich.console import Console
 
 from osint_hub import __version__
 from osint_hub.analyze import analyze_run, compare_analyses
-from osint_hub.config import default_runs_dir, load_settings
+from osint_hub.config import default_runs_dir, load_settings, save_env
 from osint_hub.investigation import validate_investigation_request
 from osint_hub.pipeline import collect_investigation, load_bundle
 from osint_hub.phase2 import write_phase2
 from osint_hub.providers import PROVIDERS
 from osint_hub.report import write_report
+from osint_hub.settings_password import ENV_NAME as SETTINGS_PASSWORD_ENV
+from osint_hub.settings_password import hash_password
 from osint_hub.target_list import build_target_list
 from osint_hub.util import resolve_run_dir
 
@@ -96,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow a non-loopback bind. The console has no login — only use this on a trusted network.",
     )
+
+    password = sub.add_parser(
+        "settings-password", help="Set the password for changing AI settings from another device"
+    )
+    password.add_argument("--remove", action="store_true", help="Remove it, so only this machine can change them")
     return parser
 
 
@@ -199,6 +207,20 @@ def _cmd_web(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_settings_password(args: argparse.Namespace) -> int:
+    if args.remove:
+        save_env({SETTINGS_PASSWORD_ENV: ""})
+        console.print("[green]Removed.[/green] AI settings can only be changed on this machine.")
+        return 0
+    password = getpass.getpass("New settings password: ")
+    hashed = hash_password(password)
+    if getpass.getpass("Type it again: ") != password:
+        raise ValueError("The passwords do not match. Nothing was changed.")
+    save_env({SETTINGS_PASSWORD_ENV: hashed})
+    console.print("[green]Saved.[/green] Use it under Settings in the console. No restart is needed.")
+    return 0
+
+
 def _cmd_all(args: argparse.Namespace) -> int:
     request, settings = _request_from_args(args)
     out = args.out or default_runs_dir()
@@ -230,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         "compare": _cmd_compare,
         "all": _cmd_all,
         "web": _cmd_web,
+        "settings-password": _cmd_settings_password,
     }
     try:
         return handlers[args.command](args)

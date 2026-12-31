@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from osint_hub import util
 from osint_hub.env_file import update_env_file
 from osint_hub.providers import PROVIDERS, Provider
+from osint_hub.settings_password import ENV_NAME as SETTINGS_PASSWORD_ENV
 
 
 def _empty_to_none(value: str | None) -> str | None:
@@ -63,6 +64,7 @@ class Settings(BaseModel):
     hibp_api_key: str | None = None
     abuseipdb_api_key: str | None = None
     ipinfo_token: str | None = None
+    settings_password_hash: str | None = Field(default=None, repr=False)
     github_max_results: int = Field(default=30, ge=1, le=100)
     shodan_max_hosts: int = Field(default=15, ge=1, le=100)
     dns_max_hosts: int = Field(default=80, ge=1, le=500)
@@ -219,6 +221,7 @@ def load_settings() -> Settings:
         hibp_api_key=_empty_to_none(os.getenv("HIBP_API_KEY")),
         abuseipdb_api_key=_empty_to_none(os.getenv("ABUSEIPDB_API_KEY")),
         ipinfo_token=_empty_to_none(os.getenv("IPINFO_TOKEN")),
+        settings_password_hash=_empty_to_none(os.getenv(SETTINGS_PASSWORD_ENV)),
         github_max_results=_env_int("GITHUB_MAX_RESULTS", 30),
         shodan_max_hosts=_env_int("SHODAN_MAX_HOSTS", 15),
         dns_max_hosts=_env_int("DNS_MAX_HOSTS", 80),

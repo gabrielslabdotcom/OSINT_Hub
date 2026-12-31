@@ -1,4 +1,4 @@
-"""AI service settings: keys stay secret, `.env` stays intact, only this machine can edit."""
+"""AI service settings: keys stay secret, `.env` stays intact, only allowed people can edit."""
 
 from __future__ import annotations
 
@@ -13,10 +13,20 @@ from unittest import mock
 import httpx
 from fastapi.testclient import TestClient
 
-from osint_hub import llm
+from osint_hub import cli, llm
 from osint_hub.config import load_settings
 from osint_hub.env_file import update_env_file
 from osint_hub.providers import PROVIDERS
+from osint_hub.settings_password import (
+    ENV_NAME,
+    MAX_FAILURES,
+    PASS_SECONDS,
+    WAIT_SECONDS,
+    SettingsLock,
+    TooManyAttempts,
+    hash_password,
+    password_matches,
+)
 from osint_hub.webapp.app import create_app
 
 SECRET = "sk-test-0123456789"
@@ -34,7 +44,7 @@ class EnvCase(unittest.TestCase):
         clean = {
             name: value
             for name, value in os.environ.items()
-            if not name.startswith(("ANTHROPIC", "OPENAI", "OLLAMA", "CUSTOM_LLM", "MISTRAL"))
+            if not name.startswith(("ANTHROPIC", "OPENAI", "OLLAMA", "CUSTOM_LLM", "MISTRAL", "SETTINGS_PASSWORD"))
         }
         for patch in (
             mock.patch.dict(os.environ, clean, clear=True),
@@ -89,6 +99,60 @@ class SettingsApiTests(EnvCase):
                 self.assertEqual(client.put("/api/settings/ai/openai", json={"api_key": SECRET}).status_code, 403)
                 self.assertEqual(client.post("/api/settings/ai/openai/check").status_code, 403)
         self.assertNotIn(SECRET, self.env.read_text(encoding="utf-8"))
+
+    def test_password_lets_another_device_change_settings(self) -> None:
+        password = "correct horse battery"
+        update_env_file(self.env, {ENV_NAME: hash_password(password)})
+        self.assertNotIn(password, self.env.read_text(encoding="utf-8"))
+        url = "/api/settings/ai"
+        with mock.patch.dict(os.environ, {"OSINT_HUB_ALLOW_REMOTE": "1"}):
+            client = self.client(host="192.168.1.20", base="http://192.168.1.5")
+            before = client.get(url)
+            self.assertEqual((before.json()["editable"], before.json()["has_password"]), (False, True))
+            self.assertNotIn("scrypt", before.text)
+            self.assertEqual(client.post(f"{url}/unlock", json={"password": "wrong"}).status_code, 403)
+
+            token = client.post(f"{url}/unlock", json={"password": password}).json()["pass"]
+            unlocked = {"X-Settings-Pass": token}
+            self.assertTrue(client.get(url, headers=unlocked).json()["editable"])
+            self.assertEqual(client.put(f"{url}/openai", json={"api_key": SECRET}, headers=unlocked).status_code, 200)
+            self.assertEqual(load_settings().service("openai").api_key, SECRET)
+            for headers in ({}, {"X-Settings-Pass": "made-up"}):
+                self.assertEqual(client.put(f"{url}/openai", json={"api_key": ""}, headers=headers).status_code, 403)
+
+            update_env_file(self.env, {ENV_NAME: hash_password("a different password")})
+            self.assertEqual(client.put(f"{url}/openai", json={"api_key": ""}, headers=unlocked).status_code, 403)
+
+    def test_unlock_without_a_password_set(self) -> None:
+        self.assertEqual(self.client().post("/api/settings/ai/unlock", json={"password": ""}).status_code, 400)
+
+    def test_pass_expires_and_guessing_is_paused(self) -> None:
+        stored = hash_password("correct horse battery")
+        lock = SettingsLock()
+        with mock.patch("osint_hub.settings_password.time.monotonic") as clock:
+            clock.return_value = 1000.0
+            token = lock.unlock("correct horse battery", stored)
+            self.assertTrue(lock.is_open(token, stored))
+            clock.return_value += PASS_SECONDS
+            self.assertFalse(lock.is_open(token, stored))
+            for _ in range(MAX_FAILURES):
+                self.assertIsNone(lock.unlock("wrong", stored))
+            with self.assertRaises(TooManyAttempts):
+                lock.unlock("correct horse battery", stored)
+            clock.return_value += WAIT_SECONDS
+            self.assertTrue(lock.unlock("correct horse battery", stored))
+
+    def test_password_command(self) -> None:
+        with mock.patch("getpass.getpass", side_effect=["correct horse battery", "typo"]):
+            self.assertEqual(cli.main(["settings-password"]), 1)
+        with mock.patch("getpass.getpass", return_value="short"):
+            self.assertEqual(cli.main(["settings-password"]), 1)
+        self.assertIsNone(load_settings().settings_password_hash)
+        with mock.patch("getpass.getpass", return_value="correct horse battery"):
+            self.assertEqual(cli.main(["settings-password"]), 0)
+        self.assertTrue(password_matches("correct horse battery", load_settings().settings_password_hash or ""))
+        self.assertEqual(cli.main(["settings-password", "--remove"]), 0)
+        self.assertIsNone(load_settings().settings_password_hash)
 
     def test_bad_input(self) -> None:
         client = self.client()

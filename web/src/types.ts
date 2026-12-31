@@ -60,6 +60,13 @@ export type AIService = {
   ready: boolean;
 };
 
+export type AISettings = {
+  services: AIService[];
+  /** Whether this browser may change them right now. */
+  editable: boolean;
+  has_password: boolean;
+};
+
 export type Artifacts = {
   bundle: boolean;
   manifest: boolean;

@@ -106,7 +106,7 @@ Remove client details before sending a real engagement to a cloud model. Treat t
 - **Sources see what you search for.** Each one receives the domain, IP address, email address, or username it looks up.
 - **Email mode opens links from your machine**, so the sites behind them can see your IP address.
 - **Some people checks can notify the person.** They are off by default.
-- **AI keys stay on your machine.** Settings saves them to `.env` and never shows them again. They can only be changed from the machine running OSINT Hub, even with `--allow-remote`.
+- **AI keys stay on your machine.** Settings saves them to `.env` and never shows them again. To change them from another device, first [set a settings password](docs/configuration.md#changing-keys-from-another-device).
 - **Keep `.env` and `runs/` private.** Git ignores both, because they hold your API keys and target details.
 
 ## Development
