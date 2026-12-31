@@ -5,28 +5,28 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from osint_hub import __version__
 from osint_hub.analyze import diff_analyses
-from osint_hub.config import Settings, load_settings
-from osint_hub.llm import claude_sdk_available
+from osint_hub.config import load_settings
+from osint_hub.providers import PROVIDERS
 from osint_hub.pipeline import load_bundle
 from osint_hub.phase2 import patch_task, write_phase2
 from osint_hub.report import write_report
 from osint_hub.target_list import build_target_list
 from osint_hub.investigation import validate_investigation_request
 from osint_hub.util import dump_model, read_json
+from osint_hub.webapp.ai_settings import ai_status
 from osint_hub.webapp.jobs import JobBusyError, JobRunner
 from osint_hub.webapp.runs import artifacts_for, delete_all_runs, delete_run, list_runs, resolve_run_id, summarize_run
 
 router = APIRouter()
 
-AnalyzeChoice = Literal["none", "local", "claude"]
-ProviderChoice = Literal["local", "claude"]
+ProviderChoice = Literal[tuple(PROVIDERS)]
+AnalyzeChoice = Literal[("none", *PROVIDERS)]
 InvestigationMode = Literal["domain", "people", "both", "email"]
 ScanDepth = Literal["quick", "standard", "full"]
 
@@ -69,18 +69,6 @@ def _run_dir(run_id: str):
         raise HTTPException(status_code=404, detail="Run not found") from exc
 
 
-def _probe_ollama(settings: Settings) -> bool:
-    try:
-        with httpx.Client(timeout=1.5) as client:
-            response = client.get(
-                f"{settings.ollama_base_url.rstrip('/')}/api/tags",
-                headers=settings.ollama_headers(),
-            )
-            return response.status_code < 500
-    except httpx.HTTPError:
-        return False
-
-
 @router.get("/status")
 def status() -> dict[str, Any]:
     settings = load_settings()
@@ -117,21 +105,8 @@ def status() -> dict[str, Any]:
                 "label": "User Scanner",
             },
         },
-        "llm": {
-            "local": {
-                "configured": True,
-                "reachable": _probe_ollama(settings),
-                "model": settings.ollama_model,
-                "label": "Ollama",
-            },
-            "claude": {
-                "configured": settings.has_claude,
-                "reachable": settings.has_claude and claude_sdk_available(),
-                "model": settings.anthropic_model if settings.has_claude else None,
-                "label": "Claude",
-            },
-        },
-        "env_hint": "Set API keys in .env — the console never stores them.",
+        "llm": ai_status(settings),
+        "env_hint": "Source keys are read from .env.",
     }
 
 
@@ -334,7 +309,7 @@ def post_targets(run_id: str) -> dict[str, Any]:
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail="No analysis JSON yet — run Analyze · local or Analyze · Claude first.",
+            detail="No analysis yet. Run an AI analysis first.",
         ) from exc
 
 

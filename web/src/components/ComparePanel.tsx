@@ -26,7 +26,7 @@ export function ComparePanel({ diff }: { diff: CompareResult }) {
 
 function VectorColumn({ title, items }: { title: string; items: string[] }) {
   return (
-    <Card className="p-4">
+    <Card className="py-4">
       <h3 className="font-medium">{title}</h3>
       <ul className="mt-2 space-y-1.5 text-fg-2">
         {items.length === 0 && <li className="text-fg-3">None</li>}

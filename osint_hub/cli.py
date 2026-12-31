@@ -15,6 +15,7 @@ from osint_hub.config import default_runs_dir, load_settings
 from osint_hub.investigation import validate_investigation_request
 from osint_hub.pipeline import collect_investigation, load_bundle
 from osint_hub.phase2 import write_phase2
+from osint_hub.providers import PROVIDERS
 from osint_hub.report import write_report
 from osint_hub.target_list import build_target_list
 from osint_hub.util import resolve_run_dir
@@ -68,7 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     analyze = sub.add_parser("analyze", help="Send a run's report to an LLM")
     _add_run_arg(analyze)
-    analyze.add_argument("--provider", choices=("local", "claude"), default="local")
+    analyze.add_argument("--provider", choices=tuple(PROVIDERS), default="local")
 
     targets = sub.add_parser("targets", help="Build a prioritized target list from analysis JSON")
     _add_run_arg(targets)
@@ -81,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     all_cmd.add_argument(
         "--analyze",
         dest="analyze_provider",
-        choices=("local", "claude", "none"),
+        choices=(*PROVIDERS, "none"),
         default="none",
         help="LLM provider after reporting (default: none)",
     )

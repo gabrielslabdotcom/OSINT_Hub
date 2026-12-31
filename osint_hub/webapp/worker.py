@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from osint_hub.analyze import analyze_run
 from osint_hub.config import default_runs_dir, load_settings
 from osint_hub.pipeline import collect_investigation, load_bundle
+from osint_hub.providers import get_provider
 from osint_hub.report import write_report
 from osint_hub.target_list import build_target_list
 from osint_hub.webapp.runs import resolve_run_id
@@ -66,7 +67,7 @@ async def _investigate(runner: JobRunner, job: Job) -> None:
             "records": len(correlations),
         },
     )
-    if job.analyze in {"local", "claude"}:
+    if job.analyze != "none":
         await _run_analysis(runner, job, ctx.run_dir, ctx.bundle, settings, job.analyze)
         await asyncio.to_thread(build_target_list, ctx.run_dir)
         await runner.emit(
@@ -99,7 +100,7 @@ async def _run_analysis(runner: JobRunner, job: Job, run_dir, bundle, settings, 
             "stage": "analyze",
             "collector": None,
             "status": "running",
-            "message": f"Sending dossier to {provider}…",
+            "message": f"Sending dossier to {get_provider(provider).label}…",
             "run_id": run_dir.name,
             "provider": provider,
         },
@@ -115,7 +116,7 @@ async def _run_analysis(runner: JobRunner, job: Job, run_dir, bundle, settings, 
             "stage": "analyze",
             "collector": None,
             "status": "ok",
-            "message": f"Analysis saved ({provider})",
+            "message": f"{get_provider(provider).label} analysis saved",
             "run_id": run_dir.name,
             "provider": provider,
         },

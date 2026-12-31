@@ -15,8 +15,8 @@ type Files = {
   bundle: Bundle | null;
   correlations: Correlation[] | null;
   markdown: string | null;
-  local: Analysis | null;
-  claude: Analysis | null;
+  /** By AI service ID. */
+  analyses: Record<string, Analysis> | null;
   targets: TargetRow[] | null;
   diff: CompareResult | null;
   phase2: Phase2Dossier | null;
@@ -45,17 +45,20 @@ async function loadDossier(id: string): Promise<DossierData> {
     }
   }
 
-  const [bundle, correlations, markdown, local, claude, targets, diff, phase2] = await Promise.all([
+  const [bundle, correlations, markdown, analyses, targets, diff, phase2] = await Promise.all([
     read("bundle", has.bundle, () => api.bundle(id)),
     read("correlations", has.correlations, () => api.correlations(id)),
     read("markdown", has.report, async () => (await api.report(id)).markdown),
-    read("local", has.analysis_local, () => api.analysis(id, "local")),
-    read("claude", has.analysis_claude, () => api.analysis(id, "claude")),
+    read("analyses", has.analyses.length > 0, async () =>
+      Object.fromEntries(
+        await Promise.all(has.analyses.map(async (name) => [name, await api.analysis(id, name)] as const)),
+      ),
+    ),
     read("targets", has.targets, () => api.targets(id)),
-    read("diff", has.analysis_local && has.analysis_claude, () => api.compare(id)),
+    read("diff", has.analyses.includes("local") && has.analyses.includes("claude"), () => api.compare(id)),
     read("phase2", has.phase2, () => api.phase2(id)),
   ]);
-  return { run, errors, bundle, correlations, markdown, local, claude, targets, diff, phase2 };
+  return { run, errors, bundle, correlations, markdown, analyses, targets, diff, phase2 };
 }
 
 export function useDossier(runId: string) {

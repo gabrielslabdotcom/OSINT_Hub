@@ -44,25 +44,25 @@ function HostCard({ host, known }: { host: Host; known: Set<string> }) {
   );
   return (
     <Card>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line px-4 py-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-3">
         <Ioc value={host.ip} className="font-medium" />
         <span className="text-fg-3">
           {[host.org, host.asn, host.last_update && `seen ${formatDate(host.last_update)}`].filter(Boolean).join(", ")}
         </span>
-        <span className="flex flex-wrap gap-1.5">
+        <span className="flex flex-wrap gap-x-4 gap-y-1.5">
           {(host.tags ?? []).map((tag) => (
             <Badge key={tag}>{tag}</Badge>
           ))}
         </span>
       </div>
       {host.hostnames.length > 0 && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3 text-fg-2">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 pt-3 text-fg-2">
           {host.hostnames.map((name) => (
             <Ioc key={name} value={name} />
           ))}
         </p>
       )}
-      <ul className="divide-y divide-line px-4 py-1">
+      <ul className="divide-y divide-line py-1">
         {host.services.map((service) => (
           <li key={service.entity_id} className="flex flex-wrap gap-x-4 gap-y-1 py-2.5">
             <span className="w-28 shrink-0 font-mono text-[0.8125rem]">
@@ -80,9 +80,9 @@ function HostCard({ host, known }: { host: Host; known: Set<string> }) {
         ))}
       </ul>
       {vulns.length > 0 && (
-        <div className="border-t border-line px-4 py-3">
+        <div className="border-t border-line py-3">
           <p className="mb-2 text-fg-3">CVEs tagged by Shodan. Known-exploited ones are red.</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
             {vulns.map((cve) => (
               <Badge
                 key={cve}
@@ -110,7 +110,7 @@ function SharedAddresses({ hosts }: { hosts: Host[] }) {
       <Card>
         <ul className="divide-y divide-line">
           {hosts.map((host) => (
-            <li key={host.entity_id} className="flex flex-wrap gap-x-4 px-4 py-2">
+            <li key={host.entity_id} className="flex flex-wrap gap-x-4 py-2">
               <Ioc value={host.ip} />
               <span className="text-fg-3">{[host.org || "Unknown network", host.asn].filter(Boolean).join(", ")}</span>
             </li>

@@ -38,7 +38,7 @@ export function HotCveSection({ matches, shodanSkipped }: { matches: HotCveMatch
 function CveRow({ hit }: { hit: HotCveMatch }) {
   const confirmed = isConfirmed(hit);
   return (
-    <article className="p-4">
+    <article className="py-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge tone={confirmed ? "critical" : "warning"}>{confirmed ? "Confirmed" : "Suspected"}</Badge>
         <Ioc value={hit.cve_id} />

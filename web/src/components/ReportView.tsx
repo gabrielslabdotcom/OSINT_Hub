@@ -43,7 +43,7 @@ export function ReportView({ markdown, runId }: { markdown: string; runId: strin
         </a>
       }
     >
-      <Card className="p-5 sm:p-6">
+      <Card className="py-5">
         <article className="report-md" dangerouslySetInnerHTML={{ __html: html }} />
       </Card>
     </Section>

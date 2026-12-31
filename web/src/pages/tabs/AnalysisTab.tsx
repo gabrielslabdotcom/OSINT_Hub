@@ -4,36 +4,34 @@ import { ComparePanel } from "../../components/ComparePanel";
 import { TargetList } from "../../components/TargetList";
 import { EmptyState, Notice } from "../../components/ui/EmptyState";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { useServiceLabel } from "../../hooks/useHub";
 import type { DossierData } from "../../hooks/useDossier";
 
-type Provider = "claude" | "local";
-
 export function AnalysisTab({ data }: { data: DossierData }) {
-  const { local, claude, targets, diff, errors, run } = data;
-  const [chosen, setChosen] = useState<Provider | null>(null);
-  const provider = chosen ?? (claude ? "claude" : "local");
-  const analysis = provider === "claude" ? claude : local;
-  const failed = [errors.claude, errors.local, errors.targets, errors.diff].filter(Boolean);
+  const { analyses, targets, diff, errors, run } = data;
+  const labelOf = useServiceLabel();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const names = run.artifacts.analyses.filter((name) => analyses?.[name]);
+  const provider = chosen ?? names[0];
+  const analysis = provider ? analyses?.[provider] : undefined;
+  const failed = [errors.analyses, errors.targets, errors.diff].filter(Boolean);
 
   return (
     <div className="space-y-8">
       {failed.length > 0 && <Notice tone="critical">Some analysis files could not be loaded: {failed.join("; ")}</Notice>}
-      {local && claude && (
+      {names.length > 1 && (
         <SegmentedControl
           legend="Model"
           hideLegend
-          value={provider}
+          value={provider ?? ""}
           onChange={setChosen}
-          options={[
-            { value: "claude", label: "Claude" },
-            { value: "local", label: "Ollama" },
-          ]}
+          options={names.map((name) => ({ value: name, label: labelOf(name) }))}
         />
       )}
       {analysis ? (
         <>
           <p className="text-fg-3">
-            Written by {provider === "claude" ? "Claude" : "Ollama"} from the report. Check important claims against the evidence.
+            Written by {labelOf(provider)} from the report. Check important claims against the evidence.
           </p>
           <AnalysisBrief analysis={analysis} />
         </>
@@ -44,7 +42,7 @@ export function AnalysisTab({ data }: { data: DossierData }) {
             body={
               run.mode === "people"
                 ? "Analysis is not available for people-only investigations."
-                : "Send the report to Ollama or Claude from the actions menu at the top of this page. Claude is a cloud service, so remove client identifiers first if you need to."
+                : "Send the report to an AI service from the actions menu at the top of this page. Most are cloud services, so remove client identifiers first if you need to."
             }
           />
         )

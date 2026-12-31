@@ -13,7 +13,7 @@ function authTone(result: string | undefined): Tone {
 
 export function AuthBadges({ auth }: { auth: EmailAuthResults | undefined }) {
   return (
-    <span className="flex flex-wrap gap-1.5">
+    <span className="flex flex-wrap gap-x-4 gap-y-1.5">
       {(["spf", "dkim", "dmarc"] as const).map((key) => (
         <Badge key={key} tone={authTone(auth?.[key])}>
           {key.toUpperCase()} {auth?.[key] || "unknown"}
@@ -51,7 +51,7 @@ export function EmailIntel({ bundle, incident }: { bundle: Bundle; incident: Ema
             </Field>
             {flags.length > 0 && (
               <Field label="Signals">
-                <span className="flex flex-wrap gap-1.5">
+                <span className="flex flex-wrap gap-x-4 gap-y-1.5">
                   {flags.map((flag) => (
                     <Badge key={flag} tone={flag === "Imitates Google" ? "warning" : "neutral"}>
                       {flag}
@@ -78,11 +78,11 @@ export function EmailIntel({ bundle, incident }: { bundle: Bundle; incident: Ema
         <Card>
           <ul className="divide-y divide-line">
             {urls.map((url) => (
-              <li key={url} className="px-4 py-2">
+              <li key={url} className="py-2">
                 <Ioc value={url} />
               </li>
             ))}
-            {urls.length === 0 && <li className="px-4 py-3 text-fg-3">No links in this message.</li>}
+            {urls.length === 0 && <li className="py-3 text-fg-3">No links in this message.</li>}
           </ul>
         </Card>
       </Section>
@@ -91,7 +91,7 @@ export function EmailIntel({ bundle, incident }: { bundle: Bundle; incident: Ema
         <Section title="Redirects" count={chains.length}>
           <Card className="divide-y divide-line">
             {chains.map((chain) => (
-              <div key={chain.entity_id} className="px-4 py-3">
+              <div key={chain.entity_id} className="py-3">
                 <ol className="space-y-1">
                   {(chain.hops ?? []).map((hop, index) => (
                     <li key={`${hop.url}-${index}`} className="flex gap-3">
@@ -124,7 +124,7 @@ export function EmailIntel({ bundle, incident }: { bundle: Bundle; incident: Ema
           <Card>
             <ul className="divide-y divide-line">
               {rdap.map((row) => (
-                <li key={row.entity_id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-2.5">
+                <li key={row.entity_id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2.5">
                   <Ioc value={row.domain} />
                   <span className="text-fg-3">
                     {[row.registrar, row.created && `created ${formatDate(row.created)}`].filter(Boolean).join(", ")}
@@ -141,7 +141,7 @@ export function EmailIntel({ bundle, incident }: { bundle: Bundle; incident: Ema
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1 px-4 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+    <div className="grid gap-1 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
       <dt className="text-fg-3">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>

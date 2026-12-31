@@ -66,7 +66,7 @@ export function AnalysisBrief({ analysis }: { analysis: Analysis }) {
         {(analysis.technology_stack ?? []).length > 0 && (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {analysis.technology_stack.map((tech) => (
-              <Badge key={tech}>{tech}</Badge>
+              <Badge key={tech} mono>{tech}</Badge>
             ))}
           </div>
         )}
@@ -125,7 +125,7 @@ export function AnalysisBrief({ analysis }: { analysis: Analysis }) {
         <Section title="High-value targets" count={highValueTargets.length}>
           <Card className="divide-y divide-line">
             {highValueTargets.map((target, index) => (
-              <div key={`${target.name}-${index}`} className="p-4">
+              <div key={`${target.name}-${index}`} className="py-4">
                 <p className="font-medium">
                   {target.name} <span className="font-normal text-fg-3">{target.type}</span>
                 </p>

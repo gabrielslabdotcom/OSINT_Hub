@@ -31,7 +31,7 @@ export function Modal({
       onClick={(event) => {
         if (event.target === ref.current) ref.current?.close();
       }}
-      className={`w-[calc(100%-2rem)] overflow-hidden rounded-xl border border-line-strong bg-surface p-0 shadow-2xl ${className}`}
+      className={`w-[calc(100%-2rem)] overflow-hidden border border-t-[3px] border-fg bg-canvas p-0 ${className}`}
     >
       {open && children}
     </dialog>

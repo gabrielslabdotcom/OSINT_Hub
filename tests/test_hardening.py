@@ -63,7 +63,7 @@ class EnvAndRunDirTests(unittest.TestCase):
             try:
                 with patch("osint_hub.config.util.find_env_file", return_value=env_file):
                     settings = load_settings()
-                self.assertEqual(settings.anthropic_api_key, "file-key-from-dotenv")
+                self.assertEqual(settings.service("claude").api_key, "file-key-from-dotenv")
             finally:
                 if prev is None:
                     os.environ.pop("ANTHROPIC_API_KEY", None)

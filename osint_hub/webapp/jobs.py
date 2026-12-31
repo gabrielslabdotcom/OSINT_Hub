@@ -14,7 +14,8 @@ from osint_hub.util import iso_now
 
 JobKind = Literal["investigate", "analyze"]
 JobStatus = Literal["queued", "running", "completed", "failed"]
-AnalyzeChoice = Literal["none", "local", "claude"]
+# "none" or a provider ID from osint_hub.providers
+AnalyzeChoice = str
 
 MAX_ACTIVE_JOBS = 4
 MAX_RETAINED_JOBS = 40

@@ -1,4 +1,5 @@
 import type {
+  AIService,
   Analysis,
   Bundle,
   CompareResult,
@@ -40,7 +41,7 @@ export const api = {
   bundle: (id: string) => request<Bundle>(`/api/runs/${id}/bundle`),
   correlations: (id: string) => request<Correlation[]>(`/api/runs/${id}/correlations`),
   report: (id: string) => request<{ markdown: string }>(`/api/runs/${id}/report`),
-  analysis: (id: string, provider: "local" | "claude") =>
+  analysis: (id: string, provider: string) =>
     request<Analysis>(`/api/runs/${id}/analysis/${provider}`),
   targets: (id: string) => request<TargetRow[]>(`/api/runs/${id}/targets`),
   compare: (id: string) => request<CompareResult>(`/api/runs/${id}/compare`),
@@ -50,7 +51,7 @@ export const api = {
     emails?: string[];
     usernames?: string[];
     scan_depth?: "quick" | "standard" | "full";
-    analyze: "none" | "local" | "claude";
+    analyze: string;
     raw_email?: string;
   }) =>
     request<JobSnapshot>("/api/runs", {
@@ -63,7 +64,7 @@ export const api = {
     request<{ ok: boolean; deleted: number }>("/api/runs", { method: "DELETE" }),
   generateReport: (id: string) =>
     request<{ ok: boolean; correlations: number }>(`/api/runs/${id}/report`, { method: "POST" }),
-  analyze: (id: string, provider: "local" | "claude") =>
+  analyze: (id: string, provider: string) =>
     request<JobSnapshot>(`/api/runs/${id}/analyze`, {
       method: "POST",
       body: JSON.stringify({ provider }),
@@ -78,6 +79,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ task_id: taskId, status }),
     }),
+  aiSettings: () => request<{ services: AIService[]; editable: boolean }>("/api/settings/ai"),
+  saveAIService: (id: string, changes: { api_key?: string; model?: string; base_url?: string }) =>
+    request<AIService>(`/api/settings/ai/${id}`, { method: "PUT", body: JSON.stringify(changes) }),
+  checkAIService: (id: string) =>
+    request<{ ok: boolean; message: string; models: string[] }>(`/api/settings/ai/${id}/check`, { method: "POST" }),
   job: (id: string) => request<JobSnapshot>(`/api/jobs/${id}`),
 };
 

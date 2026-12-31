@@ -19,17 +19,17 @@ export function SegmentedControl<T extends string>({
   const name = useId();
   return (
     <fieldset>
-      <legend className={hideLegend ? "sr-only" : "mb-1.5 font-medium"}>{legend}</legend>
-      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-line bg-canvas p-1">
+      <legend className={hideLegend ? "sr-only" : "type-heading mb-2"}>{legend}</legend>
+      <div className="flex max-w-full flex-wrap gap-2">
         {options.map((option) => (
           <label
             key={option.value}
-            className={`relative rounded-md px-3 py-1.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+            className={`relative flex min-h-10 items-center gap-2 border px-3.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
               option.value === value
-                ? "bg-hover text-fg"
+                ? "border-fg bg-fg font-semibold text-canvas"
                 : option.disabled
-                  ? "cursor-not-allowed text-fg-3 opacity-60"
-                  : "cursor-pointer text-fg-3 hover:text-fg"
+                  ? "cursor-not-allowed border-line text-fg-3"
+                  : "cursor-pointer border-line-strong text-fg-2 hover:border-fg hover:text-fg"
             }`}
           >
             <input

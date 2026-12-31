@@ -28,9 +28,9 @@
 | `--allow-loud` | off | Allows checks that may notify the person. Also needs `PEOPLE_SCAN_ALLOW_LOUD=true`. |
 | `--eml` | none | Raw message or headers file. Required for `email`. |
 | `--out` | `runs/` | Folder that holds the runs |
-| `--analyze` | `none` | `local`, `claude`, or `none` (`all` only) |
+| `--analyze` | `none` | `none`, or the name of an [AI service](configuration.md#ai-analysis) such as `claude`, `openai`, or `local` (`all` only) |
 
-For `analyze`, choose the model with `--provider local` (the default) or `--provider claude`. `local` means the Ollama server in your settings, which [may be in the cloud](configuration.md#ai-analysis). People-only runs cannot be analyzed.
+For `analyze`, choose the model with `--provider local` (the default) or another service, such as `--provider claude`. `local` means the Ollama server in your settings, which [may be in the cloud](configuration.md#ai-analysis). People-only runs cannot be analyzed.
 
 ## Options for `web`
 
@@ -81,6 +81,6 @@ Each run is saved in `runs/<name>_<timestamp>/`. The name is the target domain, 
 | `correlations.json` | Connections found by the [correlation rules](collectors.md#correlation-rules) |
 | `report.md` | Readable report |
 | `phase2.json` | Worklist, including the status of each task |
-| `analysis_local.json`, `analysis_claude.json` | AI analysis |
+| `analysis_<service>.json` | AI analysis, one file per service, such as `analysis_claude.json` |
 | `target_list.json` | Ranked targets |
 | `raw_response.txt` | The model's reply, saved only when it could not be read |

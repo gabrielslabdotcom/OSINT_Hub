@@ -12,6 +12,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from osint_hub.webapp.ai_settings import router as ai_settings_router
 from osint_hub.webapp.api import router
 from osint_hub.webapp.jobs import JobRunner
 
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
     if not allow_remote():
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOOPBACK_HOSTS)
     app.include_router(router, prefix="/api")
+    app.include_router(ai_settings_router, prefix="/api")
 
     assets_dir = STATIC_DIR / "assets"
     if assets_dir.is_dir():

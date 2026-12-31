@@ -55,13 +55,13 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="border border-line-strong bg-raised"
+        className="border border-line-strong"
       />
       {open && (
         <div
           role="menu"
           aria-label={label}
-          className="absolute right-0 z-20 mt-1 w-60 rounded-lg border border-line-strong bg-raised p-1 shadow-xl"
+          className="absolute right-0 z-20 mt-1 w-60 border border-fg bg-surface p-1"
         >
           {items.map((item) => (
             <button

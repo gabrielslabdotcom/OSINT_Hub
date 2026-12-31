@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from osint_hub.analyze import normalize_analysis
+from osint_hub.providers import PROVIDERS
 from osint_hub.util import read_json, write_json
 
 console = Console()
@@ -16,7 +17,7 @@ RANK_MAP = {"high": 3, "medium": 2, "low": 1}
 
 
 def load_best_analysis(run_dir: Path) -> tuple[str, dict[str, Any]]:
-    for provider in ("claude", "local"):
+    for provider in PROVIDERS:
         path = run_dir / f"analysis_{provider}.json"
         if path.is_file():
             console.print(f"[dim]Using {provider} analysis[/dim]")

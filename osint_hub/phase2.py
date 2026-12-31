@@ -21,6 +21,7 @@ from osint_hub.models import (
     Phase2Task,
 )
 from osint_hub.people import email_priority
+from osint_hub.providers import PROVIDERS
 from osint_hub.util import dump_model, iso_now, read_json, write_json
 
 NVD = "https://nvd.nist.gov/vuln/detail/{cve}"
@@ -146,8 +147,8 @@ def _kev_for(host: Host, service: InternetService, hits: list[HotCveMatch]) -> l
 
 
 def _analysis_paths(run_dir: Path) -> list[dict[str, Any]]:
-    for name in ("analysis_claude.json", "analysis_local.json"):
-        path = run_dir / name
+    for provider in PROVIDERS:
+        path = run_dir / f"analysis_{provider}.json"
         if not path.is_file():
             continue
         payload = read_json(path)

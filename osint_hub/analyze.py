@@ -437,7 +437,7 @@ def analyze_run(
         raise RuntimeError(
             f"LLM JSON parse failed for {provider}: {exc}. "
             f"Raw response saved to {raw_path.name}. "
-            "If the file ends mid-object, raise ANTHROPIC_MAX_TOKENS and retry Analyze."
+            "Run the analysis again, or try another model."
         ) from exc
 
     if not isinstance(result, dict):

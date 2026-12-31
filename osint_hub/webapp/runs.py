@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from osint_hub.config import default_runs_dir
+from osint_hub.providers import PROVIDERS
 from osint_hub.util import read_json, resolve_run_dir
 
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
@@ -34,14 +35,13 @@ def _validate_run_id(run_id: str) -> None:
         raise FileNotFoundError(f"Run not found: {run_id}")
 
 
-def artifacts_for(run_dir: Path) -> dict[str, bool]:
+def artifacts_for(run_dir: Path) -> dict[str, Any]:
     return {
         "bundle": (run_dir / "bundle.json").is_file(),
         "manifest": (run_dir / "manifest.json").is_file(),
         "report": (run_dir / "report.md").is_file(),
         "correlations": (run_dir / "correlations.json").is_file(),
-        "analysis_local": (run_dir / "analysis_local.json").is_file(),
-        "analysis_claude": (run_dir / "analysis_claude.json").is_file(),
+        "analyses": [name for name in PROVIDERS if (run_dir / f"analysis_{name}.json").is_file()],
         "targets": (run_dir / "target_list.json").is_file(),
         "phase2": (run_dir / "phase2.json").is_file(),
         "raw_response": (run_dir / "raw_response.txt").is_file(),

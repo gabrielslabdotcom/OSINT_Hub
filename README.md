@@ -1,3 +1,5 @@
+<img src="web/public/logo.png" alt="" width="112">
+
 # OSINT Hub
 
 Investigate a domain, a person, or a suspicious email from one local console. OSINT Hub gathers public intelligence from more than 20 sources, connects the findings, and saves them as a dossier you can review, search, and analyze.
@@ -15,7 +17,7 @@ Investigate a domain, a person, or a suspicious email from one local console. OS
 - **Four kinds of investigation:** domain, people, domain and people, or a suspicious email.
 - **Useful without API keys:** DNS, certificates, domain registration, and mail protection need no key. Add keys to turn on [more sources](docs/collectors.md#sources).
 - **Connected findings:** fixed rules link hostnames, services, CVEs, leaks, and mailboxes, so the connections do not depend on AI.
-- **Optional AI analysis:** use Ollama or Claude to summarize the evidence and rank targets.
+- **Optional AI analysis:** use Claude, OpenAI, Gemini, Ollama, or another service to summarize the evidence and rank targets.
 - **Files you keep:** every run is saved on your machine as JSON and Markdown.
 
 ## Quick start
@@ -45,6 +47,12 @@ The screenshots use invented data.
 Choose what to investigate and whether to add AI analysis. For email, paste the headers or add an `.eml` file.
 
 ![New investigation form with domain, people, and email modes beside a list of recent dossiers](docs/images/new-investigation.png)
+
+### Add your AI keys
+
+Open **Settings**, choose a service, and paste your key. The console tests it and lists the models you can use.
+
+![Settings page listing AI services, with the form for one service open](docs/images/settings.png)
 
 ### Watch the sources report in
 
@@ -86,7 +94,8 @@ Each run is saved in `runs/`. See the [command line reference](docs/cli.md) for 
 
 Analysis is off unless you ask for it, and is not available for people-only runs. It sends the full report to the model you choose, including hostnames, IP addresses, and mailboxes.
 
-- **Claude:** set `ANTHROPIC_API_KEY`.
+- **Cloud services:** add a key in **Settings** for Claude, OpenAI, Google Gemini, OpenRouter, Mistral, Groq, xAI, or DeepSeek.
+- **Your own server:** use **Other service** for anything that accepts the OpenAI format, such as LM Studio.
 - **Ollama:** the supplied `.env.example` points to Ollama Cloud. To keep the report on your machine, [switch to a local server](docs/configuration.md#ai-analysis).
 
 Remove client details before sending a real engagement to a cloud model. Treat the results as leads to verify.
@@ -97,6 +106,7 @@ Remove client details before sending a real engagement to a cloud model. Treat t
 - **Sources see what you search for.** Each one receives the domain, IP address, email address, or username it looks up.
 - **Email mode opens links from your machine**, so the sites behind them can see your IP address.
 - **Some people checks can notify the person.** They are off by default.
+- **AI keys stay on your machine.** Settings saves them to `.env` and never shows them again. They can only be changed from the machine running OSINT Hub, even with `--allow-remote`.
 - **Keep `.env` and `runs/` private.** Git ignores both, because they hold your API keys and target details.
 
 ## Development
