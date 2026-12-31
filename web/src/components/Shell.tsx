@@ -30,7 +30,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-18 max-w-7xl items-center gap-1 px-4 sm:gap-2 sm:px-8">
           <Link to="/" className="mr-auto flex items-center gap-3 text-lg font-[640] tracking-tight font-stretch-expanded">
             <img src="/logo.png" alt="" width={52} height={52} className="size-13" />
-            <span className="max-[24rem]:sr-only">OSINT Hub</span>
+            <span className="whitespace-nowrap leading-tight max-[21rem]:sr-only">
+              OSINT Hub{" "}
+              <small className="block text-[0.8125rem] font-normal tracking-normal text-fg-2 font-stretch-normal">
+                by Gabriel's Lab
+              </small>
+            </span>
           </Link>
           <button
             type="button"
