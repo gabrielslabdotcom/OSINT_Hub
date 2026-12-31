@@ -111,7 +111,7 @@ function TaskRow({ task, saving, onToggle }: { task: Phase2Task; saving: boolean
   const done = task.status === "done";
   return (
     <li>
-      <label className="flex cursor-pointer gap-3 p-4 transition-colors hover:bg-raised">
+      <label className="flex cursor-pointer gap-3 py-4 ">
         <input
           type="checkbox"
           checked={done}
@@ -122,7 +122,7 @@ function TaskRow({ task, saving, onToggle }: { task: Phase2Task; saving: boolean
         <span className="min-w-0 break-words">
           <span className="flex flex-wrap items-center gap-2">
             <span className={done ? "text-fg-3 line-through" : "font-medium"}>{task.title}</span>
-            <Badge>{task.kind.replaceAll("_", " ")}</Badge>
+            <span className="text-fg-3">{task.kind.replaceAll("_", " ")}</span>
           </span>
           {!done && (
             <>
@@ -143,7 +143,7 @@ function Services({ services }: { services: Phase2Service[] }) {
         {services.map((service) => {
           const category = CATEGORY[service.category] ?? { label: service.category, tone: "neutral" as const };
           return (
-            <Card key={`${service.ip}:${service.port}:${service.rank}`} className="space-y-3 p-4">
+            <Card key={`${service.ip}:${service.port}:${service.rank}`} className="space-y-3 py-4">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <Ioc value={`${service.ip}:${service.port}`} className="font-medium" />
                 <Badge tone={category.tone}>{category.label}</Badge>
@@ -204,7 +204,7 @@ function PeopleList({ people }: { people: Phase2Person[] }) {
       <Card>
         <ul className="divide-y divide-line">
           {people.map((person) => (
-            <li key={person.email} className="p-4">
+            <li key={person.email} className="py-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 {person.full_name !== person.email && <span className="font-medium">{person.full_name}</span>}
                 <Ioc value={person.email} />

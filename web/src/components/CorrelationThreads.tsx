@@ -25,7 +25,7 @@ export function CorrelationThreads({ correlations }: { correlations: Correlation
       <Card>
         <ol className="divide-y divide-line">
           {correlations.map((row, index) => (
-            <li key={`${row.relationship}-${index}`} className="p-4">
+            <li key={`${row.relationship}-${index}`} className="py-4">
               <p className="max-w-[80ch] break-words font-medium">{row.relationship}</p>
               <p className="mt-1 max-w-[80ch] text-fg-3">{row.offensive_relevance}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">

@@ -3,9 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OSINT Hub — Investigation Console</title>
-    <script type="module" crossorigin src="/assets/index-NvLf0SSM.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BxCxIe8G.css">
+    <title>OSINT Hub</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <script>
+      // Set before first paint, so the page never flashes the wrong theme. See src/lib/theme.ts.
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem("theme");
+        } catch (e) {}
+        var dark = choice ? choice === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-D1_WBL4q.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C57RfzoU.css">
   </head>
   <body>
     <div id="root"></div>

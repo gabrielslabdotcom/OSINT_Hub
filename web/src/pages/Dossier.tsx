@@ -9,6 +9,7 @@ import { EmptyState, Notice } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tabs } from "../components/ui/Tabs";
 import { useDossier, type DossierData } from "../hooks/useDossier";
+import { useServiceLabel } from "../hooks/useHub";
 import { errorText, runLabel } from "../lib/format";
 import type { Phase2Dossier } from "../types";
 import { AnalysisTab } from "./tabs/AnalysisTab";
@@ -53,6 +54,7 @@ function DossierView({ runId, tab }: { runId: string; tab: string }) {
   const { data, error, reload, setPhase2 } = useDossier(runId);
   const [busy, setBusy] = useState<DossierAction | null>(null);
   const [notice, setNotice] = useState<{ tone: "neutral" | "critical"; text: string } | null>(null);
+  const labelOf = useServiceLabel();
   const stopJob = useRef<(() => void) | null>(null);
 
   useEffect(() => () => stopJob.current?.(), []);
@@ -76,8 +78,8 @@ function DossierView({ runId, tab }: { runId: string; tab: string }) {
     setNotice({ tone: "critical", text: errorText(err, fallback) });
   }
 
-  async function analyze(provider: "local" | "claude") {
-    const name = provider === "claude" ? "Claude" : "Ollama";
+  async function analyze(provider: string) {
+    const name = labelOf(provider);
     const job = await api.analyze(runId, provider);
     stopJob.current = subscribeJob(job.job_id, {
       onEvent: (event) => {
@@ -101,7 +103,7 @@ function DossierView({ runId, tab }: { runId: string; tab: string }) {
         await api.buildTargets(runId);
         await finish("Targets ranked.");
       } else {
-        await analyze(action === "analyze-claude" ? "claude" : "local");
+        await analyze(action.slice("analyze:".length));
       }
     } catch (err) {
       fail(err, "That did not work. Try again.");
@@ -136,11 +138,11 @@ function DossierView({ runId, tab }: { runId: string; tab: string }) {
           <Notice tone={error ? "critical" : notice!.tone}>{error ?? notice!.text}</Notice>
         </div>
       )}
-      <div className="mt-5">
+      <div className="mt-8 grid items-start gap-x-12 gap-y-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
         <Tabs items={tabs} current={tab} label="Dossier sections" />
-      </div>
-      <div className="pt-6">
-        <TabContent tab={tab} data={data} base={base} onPhase2={setPhase2} />
+        <div className="min-w-0">
+          <TabContent tab={tab} data={data} base={base} onPhase2={setPhase2} />
+        </div>
       </div>
     </div>
   );

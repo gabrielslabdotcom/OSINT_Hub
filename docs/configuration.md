@@ -33,14 +33,30 @@ cp .env.example .env
 
 ## AI analysis
 
+The easiest way to set these is **Settings** in the console, which writes them to `.env` and tests the connection. A service appears as a choice once it has a key and a model.
+
+| Service | `--analyze` name | Key | Model |
+|---------|------------------|-----|-------|
+| Claude | `claude` | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
+| OpenAI | `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` |
+| Google Gemini | `gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` |
+| Mistral | `mistral` | `MISTRAL_API_KEY` | `MISTRAL_MODEL` |
+| Groq | `groq` | `GROQ_API_KEY` | `GROQ_MODEL` |
+| xAI Grok | `xai` | `XAI_API_KEY` | `XAI_MODEL` |
+| DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` | `DEEPSEEK_MODEL` |
+| Ollama | `local` | `OLLAMA_API_KEY` | `OLLAMA_MODEL` |
+| Other service | `custom` | `CUSTOM_LLM_API_KEY` | `CUSTOM_LLM_MODEL` |
+
+Other settings:
+
 | Variable | Built-in default | Used for |
 |----------|------------------|----------|
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama server |
-| `OLLAMA_MODEL` | `llama3.2` | Ollama model name |
-| `OLLAMA_API_KEY` | none | Ollama Cloud, not needed for a local server. `OLLAMA_API` also works. |
-| `ANTHROPIC_API_KEY` | none | Claude |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-5` | Claude model ID |
-| `ANTHROPIC_MAX_TOKENS` | `16384` | Longest Claude response, from 1024 to 128000 |
+| `OLLAMA_MODEL` | `llama3.2` | Ollama model name. `OLLAMA_API_KEY` is only needed for Ollama Cloud. |
+| `CUSTOM_LLM_BASE_URL` | none | Address of a server that accepts the OpenAI format, such as `http://127.0.0.1:1234/v1` |
+| `ANTHROPIC_MODEL` | `claude-opus-5-6` | Claude model ID. The other cloud services have no default model. |
+| `ANTHROPIC_MAX_TOKENS` | `16384` | Longest Claude response, from 1024 to 128000. A response that does not fit is tried once more with 64000. |
 
 **`.env.example` points Ollama at the cloud.** It sets `OLLAMA_BASE_URL=https://ollama.com` and `OLLAMA_MODEL=gemma4:31b`, so `--analyze local` sends the report to Ollama Cloud. To keep analysis on your own machine, use these values instead:
 
@@ -59,6 +75,7 @@ OLLAMA_MODEL=llama3.2
 | `HUNTER_MAX_EMAILS` | `25` | Mailboxes from Hunter |
 | `HTTP_TIMEOUT` | `30` | Seconds to wait for a source |
 | `OLLAMA_TIMEOUT` | `180` | Seconds to wait for Ollama |
+| `AI_TIMEOUT` | `300` | Seconds to wait for other AI services, except Claude |
 
 ## People searches
 

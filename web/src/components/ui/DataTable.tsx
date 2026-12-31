@@ -48,7 +48,7 @@ export function DataTable<T>({
   }, [rows, columns, query, filterText, sort]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+    <div className="overflow-hidden border-b border-t-2 border-b-line border-t-fg">
       {filterText && (
         <div className="flex items-center gap-3 border-b border-line px-3 focus-within:bg-raised">
           <Search className="size-4 shrink-0 text-fg-3" aria-hidden />
@@ -67,7 +67,7 @@ export function DataTable<T>({
       )}
       <div className="relative max-h-[32rem] overflow-auto" tabIndex={0} role="region" aria-label={label}>
         <table className="w-full text-left">
-          <thead className="sticky top-0 z-[1] bg-raised text-xs text-fg-3">
+          <thead className="sticky top-0 z-[1] bg-raised text-fg-2">
             <tr>
               {columns.map((column) => {
                 const active = sort?.id === column.id;

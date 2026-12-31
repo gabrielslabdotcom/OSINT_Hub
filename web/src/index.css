@@ -1,39 +1,108 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/sometype-mono";
 
+/*
+  The look comes from the logo: thin drawn lines, orbits, and amber where paths cross.
+  Think of a printed chart, not a dashboard. Sections hang from a ruled line, nothing
+  floats in a box, and corners are square. Circles are kept for sources.
+*/
 @theme {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Sometype Mono Variable", ui-monospace, SFMono-Regular, monospace;
 
-  /* Surfaces, from the page up */
-  --color-canvas: #0c0e11;
-  --color-surface: #13161a;
-  --color-raised: #1a1e24;
-  --color-hover: #20252c;
-  --color-line: #262c34;
-  --color-line-strong: #3b444f;
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 3px;
 
-  /* Text: all three meet 4.5:1 on canvas, surface, and raised */
-  --color-fg: #e8ebef;
-  --color-fg-2: #b3bbc5;
-  --color-fg-3: #8d97a3;
+  /* Surfaces */
+  --color-canvas: #edf3f4;
+  --color-surface: #f8fbfb;
+  --color-raised: #e2ebed;
+  --color-hover: #d8e4e7;
+  --color-line: #c6d5d9;
+  --color-line-strong: #6f8a94;
 
-  /* One accent, for actions and selection only */
-  --color-accent: #86b6f7;
-  --color-accent-hover: #a5c9fa;
-  --color-on-accent: #0b1420;
+  /* Text: all three meet 4.5:1 on every surface */
+  --color-fg: #0b2430;
+  --color-fg-2: #2c4a57;
+  --color-fg-3: #486370;
+
+  /* Actions and selection */
+  --color-accent: #0a5f8c;
+  --color-accent-hover: #084a6e;
+  --color-on-accent: #ffffff;
 
   /* Severity: only used where the color carries meaning */
-  --color-critical: #ff857a;
-  --color-warning: #eeb35c;
-  --color-ok: #6bc997;
+  --color-critical: #b0261c;
+  --color-warning: #7f5200;
+  --color-ok: #0c675d;
+
+  /* Logo colors, for drawings only. Too light for text on paper. */
+  --color-orbit: #2b95d8;
+  --color-node: #14a3a6;
+  --color-amber: #dd9f2d;
+}
+
+/* The same chart at night. */
+[data-theme="dark"] {
+  --color-canvas: #061920;
+  --color-surface: #0a222b;
+  --color-raised: #0f2d38;
+  --color-hover: #153946;
+  --color-line: #1c414e;
+  --color-line-strong: #5b8592;
+
+  --color-fg: #e5f2f4;
+  --color-fg-2: #b3ccd2;
+  --color-fg-3: #8dabb4;
+
+  --color-accent: #62d9d6;
+  --color-accent-hover: #93ebe8;
+  --color-on-accent: #04181f;
+
+  --color-critical: #ff9085;
+  --color-warning: #ecc06a;
+  --color-ok: #6fd6b8;
+
+  --color-orbit: #3c9fd8;
+  --color-node: #50dfda;
+  --color-amber: #ecc06a;
+}
+
+/* One typeface, three widths: wide for names, normal for reading, narrow for figures. */
+@utility type-title {
+  font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.375rem);
+  font-stretch: 125%;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+@utility type-heading {
+  font-size: 1.0625rem;
+  font-stretch: 112%;
+  font-weight: 640;
+  line-height: 1.3;
+}
+
+@utility type-figure {
+  font-size: 2.75rem;
+  font-stretch: 72%;
+  font-weight: 560;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
   }
 
   body {
@@ -42,10 +111,9 @@
     background: var(--color-canvas);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-  }
+    }
 
   button:not(:disabled),
   label[for],
@@ -69,7 +137,7 @@
   }
 
   dialog::backdrop {
-    background: rgb(5 6 8 / 0.7);
+    background: rgb(4 20 27 / 0.6);
   }
 }
 
@@ -77,7 +145,7 @@
   width: 100%;
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-canvas);
+  background: var(--color-surface);
   padding: 0.5rem 0.75rem;
   color: var(--color-fg);
 

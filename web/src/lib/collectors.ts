@@ -38,18 +38,18 @@ export function recordsLabel(name: string, records: number | null | undefined): 
 
 type Group = { label: string; names: CollectorName[] };
 
-const GROUPS: Group[] = [
+export const SOURCE_GROUPS: Group[] = [
   { label: "Discovery", names: ["dns", "crtsh", "rdap", "mail_auth", "securitytrails", "pdcp", "virustotal"] },
   { label: "Exposure", names: ["shodan", "censys", "github", "leakix", "urlscan", "urlscan_submit", "virustotal_urls", "kev"] },
   { label: "IP reputation", names: ["ipinfo", "greynoise", "abuseipdb"] },
   { label: "People", names: ["hunter", "tomba", "phone_enrich", "hibp", "user_scanner"] },
 ];
 
-const NOT_USED: Record<InvestigationMode, CollectorName[]> = {
+export const NOT_USED: Record<InvestigationMode, CollectorName[]> = {
   domain: ["user_scanner", "urlscan_submit", "virustotal_urls"],
   both: ["urlscan_submit", "virustotal_urls"],
   email: ["github", "censys", "hunter", "tomba", "phone_enrich", "hibp", "user_scanner"],
-  people: [...GROUPS[0].names, ...GROUPS[1].names, ...GROUPS[2].names],
+  people: [...SOURCE_GROUPS[0].names, ...SOURCE_GROUPS[1].names, ...SOURCE_GROUPS[2].names],
 };
 
 export type CollectorProgress = {
@@ -80,7 +80,7 @@ export function progressFromEvents(events: JobEvent[]): Map<string, CollectorPro
 /** Collectors expected for a mode, plus any others that reported anyway. */
 export function groupsFor(mode: InvestigationMode, progress: Map<string, CollectorProgress>): Group[] {
   const unused = new Set(NOT_USED[mode] ?? []);
-  return GROUPS.map((group) => ({
+  return SOURCE_GROUPS.map((group) => ({
     ...group,
     names: group.names.filter((name) => !unused.has(name) || progress.has(name)),
   })).filter((group) => group.names.length > 0);

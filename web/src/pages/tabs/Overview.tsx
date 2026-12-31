@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CircleAlert, CircleCheck, CircleMinus } from "lucide-react";
 import { AuthBadges } from "../../components/EmailIntel";
+import { SourceChart } from "../../components/SourceChart";
 import { Badge } from "../../components/ui/Badge";
 import { Card, Section } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -54,7 +55,7 @@ export function Overview({ data, base }: { data: DossierData; base: string }) {
   const { run, bundle, phase2 } = data;
   if (!bundle) {
     return (
-      <div className="space-y-8">
+      <div className="space-y-12">
         <EmptyState
           title="No evidence was saved"
           body={data.errors.bundle ?? "This run stopped before it wrote its evidence. The source list shows how far it got."}
@@ -70,10 +71,10 @@ export function Overview({ data, base }: { data: DossierData; base: string }) {
   const incident = bundle.email_incident;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <StatRow stats={statsFor(run, bundle, base)} />
-      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-8">
+      <div className="grid items-start gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="min-w-0 space-y-12">
           <Section title="Top risks" count={risks.length || undefined}>
             {risks.length === 0 ? (
               <EmptyState
@@ -84,8 +85,8 @@ export function Overview({ data, base }: { data: DossierData; base: string }) {
               <Card>
                 <ul className="divide-y divide-line">
                   {risks.slice(0, RISKS_SHOWN).map((risk) => (
-                    <li key={risk.id} className="relative flex gap-4 p-4 transition-colors hover:bg-raised">
-                      <span className="w-20 shrink-0">
+                    <li key={risk.id} className="relative flex gap-4 py-4 transition-colors has-[a:hover]:text-accent">
+                      <span className="w-26 shrink-0">
                         <Badge tone={risk.tone}>{risk.level}</Badge>
                       </span>
                       <div className="min-w-0 break-words">
@@ -101,7 +102,7 @@ export function Overview({ data, base }: { data: DossierData; base: string }) {
                   ))}
                 </ul>
                 {risks.length > RISKS_SHOWN && (
-                  <p className="border-t border-line px-4 py-3">
+                  <p className="border-t border-line py-3">
                     <Link to={`${base}/exposure`} className="text-accent hover:underline">
                       See {risks.length - RISKS_SHOWN} more in Exposure
                     </Link>
@@ -113,7 +114,7 @@ export function Overview({ data, base }: { data: DossierData; base: string }) {
 
           {incident && (
             <Section title="Message">
-              <Card className="space-y-3 p-4">
+              <Card className="space-y-3 py-4">
                 <p className="font-medium">{incident.subject || "No subject"}</p>
                 <p className="break-words text-fg-2">
                   {[incident.from_display, incident.from_address].filter(Boolean).join(", ") || "No sender"}
@@ -157,7 +158,7 @@ export function Overview({ data, base }: { data: DossierData; base: string }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 px-4 py-2.5">
+    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-2.5">
       <dt className="text-fg-3">{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -173,17 +174,27 @@ const HEALTH = {
 function CollectorHealth({ rows }: { rows: CollectorStatus[] }) {
   const sorted = [...rows].sort((a, b) => HEALTH[a.status].order - HEALTH[b.status].order);
   const ok = rows.filter((row) => row.status === "ok").length;
+  const byName = new Map(rows.map((row) => [row.name as string, row]));
   return (
     <Section title="Sources">
+      <SourceChart
+        labels={false}
+        className="mx-auto mb-5 w-full max-w-72"
+        state={(name) => {
+          const row = byName.get(name);
+          return !row ? "unused" : row.status === "ok" ? "done" : row.status === "error" ? "failed" : "off";
+        }}
+        found={(name) => name !== "kev" && Boolean(byName.get(name)?.records)}
+      />
       <Card>
-        <p className="border-b border-line px-4 py-2.5 text-fg-3">
+        <p className="border-b border-line py-2.5 text-fg-3">
           {ok} of {rows.length} returned successfully
         </p>
         <ul className="divide-y divide-line">
           {sorted.map((row) => {
             const { icon: Icon, tone, word } = HEALTH[row.status];
             return (
-              <li key={row.name} className="flex gap-2.5 px-4 py-2">
+              <li key={row.name} className="flex gap-2.5 py-2">
                 <Icon className={`mt-0.5 size-4 shrink-0 ${tone}`} aria-hidden />
                 <span className="sr-only">{word}:</span>
                 <div className="min-w-0 flex-1">

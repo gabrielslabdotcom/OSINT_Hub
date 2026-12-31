@@ -47,13 +47,26 @@ export type HubStatus = {
   env_hint: string;
 };
 
+export type AIService = {
+  id: string;
+  label: string;
+  has_key: boolean;
+  key_required: boolean;
+  key_env: string;
+  keys_url: string | null;
+  model: string;
+  /** Null when the address cannot be changed. */
+  base_url: string | null;
+  ready: boolean;
+};
+
 export type Artifacts = {
   bundle: boolean;
   manifest: boolean;
   report: boolean;
   correlations: boolean;
-  analysis_local: boolean;
-  analysis_claude: boolean;
+  /** Services that have analyzed this run. */
+  analyses: string[];
   targets: boolean;
   phase2: boolean;
   raw_response: boolean;
@@ -489,7 +502,7 @@ export type InvestigatePayload = {
   emails?: string[];
   usernames?: string[];
   scan_depth?: ScanDepth;
-  analyze: "none" | "local" | "claude";
+  analyze: string;
 };
 
 export type JobSnapshot = {

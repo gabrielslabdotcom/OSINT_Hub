@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
 from osint_hub import util
+from osint_hub.env_file import update_env_file
+from osint_hub.providers import PROVIDERS, Provider
 
 
 def _empty_to_none(value: str | None) -> str | None:
@@ -32,14 +34,18 @@ def _load_env_file() -> None:
         load_dotenv(override=False)
 
 
+class AIService(BaseModel):
+    """Connection details for one AI service."""
+
+    api_key: str | None = Field(default=None, repr=False)
+    model: str = ""
+    base_url: str = ""
+
+
 class Settings(BaseModel):
     shodan_api_key: str | None = None
     github_token: str | None = None
-    ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "llama3.2"
-    ollama_api_key: str | None = None
-    anthropic_api_key: str | None = None
-    anthropic_model: str = "claude-sonnet-4-5"
+    ai: dict[str, AIService] = Field(default_factory=dict)
     anthropic_max_tokens: int = Field(default=16384, ge=1024, le=128000)
     censys_api_id: str | None = None
     censys_api_secret: str | None = None
@@ -70,6 +76,7 @@ class Settings(BaseModel):
     people_scan_include_nsfw: bool = False
     http_timeout: float = Field(default=30.0, ge=5.0)
     ollama_timeout: float = Field(default=180.0, ge=10.0)
+    ai_timeout: float = Field(default=300.0, ge=10.0)
     user_agent: str = "OSINT_Hub/0.1 (+authorized-recon)"
 
     @property
@@ -80,13 +87,13 @@ class Settings(BaseModel):
     def has_shodan(self) -> bool:
         return bool(self.shodan_api_key)
 
-    @property
-    def has_claude(self) -> bool:
-        return bool(self.anthropic_api_key)
+    def service(self, provider_id: str) -> AIService:
+        return self.ai.get(provider_id) or AIService()
 
-    @property
-    def has_ollama_key(self) -> bool:
-        return bool(self.ollama_api_key)
+    def ai_configured(self, provider: Provider) -> bool:
+        """Whether everything this service needs has been filled in."""
+        service = self.service(provider.id)
+        return bool(service.model and service.base_url and (service.api_key or not provider.key_required))
 
     @property
     def has_censys(self) -> bool:
@@ -142,11 +149,6 @@ class Settings(BaseModel):
 
         return user_scanner.available()
 
-    def ollama_headers(self) -> dict[str, str]:
-        if not self.ollama_api_key:
-            return {}
-        return {"Authorization": f"Bearer {self.ollama_api_key}"}
-
 
 def _env_bool(name: str, default: bool) -> bool:
     raw = os.getenv(name)
@@ -175,6 +177,23 @@ def _env_float(name: str, default: float) -> float:
         raise ValueError(f"{name} must be a number") from exc
 
 
+def _load_ai_service(provider: Provider) -> AIService:
+    key = os.getenv(provider.key_env)
+    if provider.id == "local":
+        key = key or os.getenv("OLLAMA_API")
+    url = os.getenv(provider.url_env, "").strip() if provider.url_env else ""
+    return AIService(
+        api_key=_empty_to_none(key),
+        model=os.getenv(provider.model_env, "").strip() or provider.default_model,
+        base_url=(url or provider.base_url).rstrip("/"),
+    )
+
+
+def save_env(changes: dict[str, str]) -> None:
+    """Write values to the repo `.env`. The next `load_settings()` picks them up."""
+    update_env_file(util.find_env_file() or repo_root() / ".env", changes)
+
+
 def load_settings() -> Settings:
     """Load `.env` from the package repo root only (never parent directories)."""
     _load_env_file()
@@ -182,11 +201,7 @@ def load_settings() -> Settings:
     return Settings(
         shodan_api_key=_empty_to_none(os.getenv("SHODAN_API_KEY")),
         github_token=_empty_to_none(os.getenv("GITHUB_TOKEN")),
-        ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/"),
-        ollama_model=os.getenv("OLLAMA_MODEL", "llama3.2"),
-        ollama_api_key=_empty_to_none(os.getenv("OLLAMA_API_KEY") or os.getenv("OLLAMA_API")),
-        anthropic_api_key=_empty_to_none(os.getenv("ANTHROPIC_API_KEY")),
-        anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
+        ai={provider.id: _load_ai_service(provider) for provider in PROVIDERS.values()},
         anthropic_max_tokens=_env_int("ANTHROPIC_MAX_TOKENS", 16384),
         censys_api_id=_empty_to_none(os.getenv("CENSYS_API_ID")),
         censys_api_secret=_empty_to_none(os.getenv("CENSYS_API_SECRET")),
@@ -217,6 +232,7 @@ def load_settings() -> Settings:
         people_scan_include_nsfw=_env_bool("PEOPLE_SCAN_INCLUDE_NSFW", False),
         http_timeout=_env_float("HTTP_TIMEOUT", 30),
         ollama_timeout=_env_float("OLLAMA_TIMEOUT", 180),
+        ai_timeout=_env_float("AI_TIMEOUT", 300),
     )
 
 

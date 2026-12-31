@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Circle, CircleAlert, CircleCheck, CircleMinus, LoaderCircle } from "lucide-react";
 import { api, subscribeJob } from "../api";
+import { SourceChart } from "../components/SourceChart";
 import { Card, Section } from "../components/ui/Card";
 import { EmptyState, Notice } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -84,10 +85,10 @@ export function LiveJob() {
   }).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="break-all text-2xl font-semibold tracking-tight">{job.target_label ?? job.domain ?? "Investigation"}</h1>
+          <h1 className="break-all type-title">{job.target_label ?? job.domain ?? "Investigation"}</h1>
           <p className="mt-1 text-fg-3">{modeLabel(mode)} investigation</p>
         </div>
         <Elapsed since={events[0]?.ts ?? job.created_at} until={closing?.ts} frozen={stopped} />
@@ -111,20 +112,32 @@ export function LiveJob() {
             aria-valuemin={0}
             aria-valuemax={names.length}
             aria-valuenow={done}
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"
+            className="mt-3 h-1 overflow-hidden bg-raised"
           >
             <div
-              className="h-full origin-left bg-accent transition-transform duration-300"
+              className="h-full origin-left bg-amber transition-transform duration-300"
               style={{ transform: `scaleX(${names.length ? done / names.length : 0})` }}
             />
           </div>
-          <p className="mt-1.5 text-xs tabular-nums text-fg-3">
+          <p className="mt-1.5 tabular-nums text-fg-3">
             {done} of {names.length} sources finished
           </p>
         </div>
       )}
 
-      <div className="grid items-start gap-6 md:grid-cols-2">
+      <SourceChart
+        className="mx-auto w-full max-w-3xl max-md:hidden"
+        state={(name) => {
+          if (!names.includes(name)) return "unused";
+          const state = progress.get(name)?.state ?? "idle";
+          if (state === "ok") return "done";
+          if (state === "error") return "failed";
+          return state === "running" && !stopped ? "running" : "off";
+        }}
+        found={(name) => name !== "kev" && Boolean(progress.get(name)?.records)}
+      />
+
+      <div className="grid items-start gap-x-12 gap-y-10 md:grid-cols-2">
         {groups.map((group) => (
           <Section key={group.label} title={group.label}>
             <Card>
@@ -144,9 +157,9 @@ export function LiveJob() {
         ))}
       </div>
 
-      <details className="rounded-lg border border-line bg-surface">
-        <summary className="px-4 py-3 font-medium">Event log ({events.length})</summary>
-        <ol className="max-h-72 overflow-y-auto border-t border-line px-4 py-3 font-mono text-[0.8125rem] text-fg-2">
+      <details className="border-y border-line">
+        <summary className="py-3 font-semibold">Event log ({events.length})</summary>
+        <ol className="max-h-72 overflow-y-auto border-t border-line py-3 font-mono text-[0.8125rem] text-fg-2">
           {events.map((event, index) => (
             <li key={index} className="flex gap-3 py-0.5">
               <span className="shrink-0 tabular-nums text-fg-3">{event.ts ? new Date(event.ts).toLocaleTimeString() : ""}</span>
@@ -161,7 +174,7 @@ export function LiveJob() {
 
 const STATES: Record<CollectorState, { icon: typeof Circle; tone: string; word: string }> = {
   idle: { icon: Circle, tone: "text-line-strong", word: "Waiting" },
-  running: { icon: LoaderCircle, tone: "animate-spin text-accent", word: "Running" },
+  running: { icon: LoaderCircle, tone: "animate-spin text-warning", word: "Running" },
   ok: { icon: CircleCheck, tone: "text-ok", word: "Done" },
   skipped: { icon: CircleMinus, tone: "text-fg-3", word: "Skipped" },
   error: { icon: CircleAlert, tone: "text-critical", word: "Failed" },
@@ -195,7 +208,7 @@ function SourceRow({
           : "Not run"
         : word;
   return (
-    <li className="px-4 py-2">
+    <li className="py-2">
       <div className="flex items-center gap-2.5">
         <Icon className={`size-4 shrink-0 ${tone}`} aria-hidden />
         <span className={state === "idle" || state === "skipped" ? "text-fg-3" : ""}>{label}</span>

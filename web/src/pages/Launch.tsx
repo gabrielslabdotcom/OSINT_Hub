@@ -2,16 +2,18 @@ import { useState, type DragEvent, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom";
 import { FileUp, Trash2 } from "lucide-react";
 import { api } from "../api";
+import { Badge } from "../components/ui/Badge";
 import { Button, IconButton } from "../components/ui/Button";
 import { Card, Section } from "../components/ui/Card";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState, Notice } from "../components/ui/EmptyState";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { SourceChart } from "../components/SourceChart";
 import { useHub } from "../hooks/useHub";
+import { NOT_USED, SOURCE_GROUPS } from "../lib/collectors";
 import { errorText, formatDateTime, modeLabel, plural, runLabel } from "../lib/format";
 import type { InvestigationMode, RunSummary, ScanDepth } from "../types";
 
-type AnalyzeChoice = "none" | "local" | "claude";
 type FieldName = "domain" | "seeds" | "email";
 
 const MAX_EMAIL_CHARS = 512_000;
@@ -31,24 +33,60 @@ function splitLines(raw: string): string[] {
 }
 
 export function Launch() {
+  const [mode, setMode] = useState<InvestigationMode>("domain");
   return (
-    <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <LaunchForm />
+    <div className="space-y-16">
+      <div className="grid items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <LaunchForm mode={mode} onMode={setMode} />
+        <Readiness mode={mode} />
+      </div>
       <Recent />
     </div>
   );
 }
 
-function LaunchForm() {
+/** Which sources will take part, before anything is sent. */
+function Readiness({ mode }: { mode: InvestigationMode }) {
+  const { status, statusError } = useHub();
+  const configured = (name: string) => Boolean(status?.collectors[name]?.configured);
+  const used = SOURCE_GROUPS.flatMap((group) => group.names).filter(
+    (name) => status?.collectors[name] && !NOT_USED[mode].includes(name),
+  );
+  const missing = used.filter((name) => !configured(name));
+  return (
+    <section aria-label="Sources for this investigation">
+      <SourceChart
+        className="w-full max-md:hidden"
+        state={(name) => (NOT_USED[mode].includes(name) ? "unused" : configured(name) ? "ready" : "off")}
+      />
+      <p className="text-fg-2 md:mt-2 md:text-center">
+        {!status
+          ? statusError
+            ? "Could not check the sources."
+            : "Checking sources…"
+          : `${used.length - missing.length} of ${used.length} sources will run.`}
+        {missing.length > 0 && (
+          <>
+            {" "}
+            <Link to="/settings#sources" className="text-accent underline underline-offset-4">
+              {plural(missing.length, "source")} not set up
+            </Link>
+          </>
+        )}
+      </p>
+    </section>
+  );
+}
+
+function LaunchForm({ mode, onMode }: { mode: InvestigationMode; onMode: (mode: InvestigationMode) => void }) {
   const navigate = useNavigate();
-  const { status } = useHub();
-  const [mode, setMode] = useState<InvestigationMode>("domain");
+  const { status, statusError } = useHub();
   const [domain, setDomain] = useState("");
   const [emails, setEmails] = useState("");
   const [usernames, setUsernames] = useState("");
   const [rawEmail, setRawEmail] = useState("");
   const [scanDepth, setScanDepth] = useState<ScanDepth>("standard");
-  const [analyze, setAnalyze] = useState<AnalyzeChoice>("none");
+  const [analyze, setAnalyze] = useState("none");
   const [invalid, setInvalid] = useState<{ field: FieldName; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,11 +94,10 @@ function LaunchForm() {
   const needsDomain = mode === "domain" || mode === "both";
   const needsPeople = mode === "people" || mode === "both";
   const peopleMissing = needsPeople && status != null && !status.collectors.user_scanner?.configured;
-  const ollama = Boolean(status?.llm.local?.reachable);
-  const claude = Boolean(status?.llm.claude?.reachable);
+  const services = Object.entries(status?.llm ?? {}).filter(([, row]) => row.reachable);
 
   function changeMode(next: InvestigationMode) {
-    setMode(next);
+    onMode(next);
     setInvalid(null);
     setError(null);
   }
@@ -112,10 +149,10 @@ function LaunchForm() {
 
   return (
     <section>
-      <h1 className="text-2xl font-semibold tracking-tight">New investigation</h1>
-      <p className="mt-1 text-fg-3">Only investigate targets you are authorized to assess.</p>
+      <h1 className="type-title">New investigation</h1>
+      <p className="mt-2 text-fg-2">Only investigate targets you are authorized to assess.</p>
 
-      <form onSubmit={(event) => void onSubmit(event)} noValidate className="mt-6 space-y-6">
+      <form onSubmit={(event) => void onSubmit(event)} noValidate className="mt-9 space-y-8">
         <div>
           <SegmentedControl
             legend="What are you investigating?"
@@ -143,7 +180,7 @@ function LaunchForm() {
               spellCheck={false}
               aria-invalid={invalid?.field === "domain"}
               aria-describedby="domain-input-error"
-              className="field min-h-11 text-base"
+              className="field min-h-14 px-4 text-xl font-medium"
             />
           </Field>
         )}
@@ -208,19 +245,31 @@ function LaunchForm() {
           <p className="text-fg-3">AI analysis is not available for people-only investigations.</p>
         ) : (
           <div>
-            <SegmentedControl
-              legend="AI analysis"
-              value={analyze}
-              onChange={setAnalyze}
-              options={[
-                { value: "none", label: "None" },
-                { value: "local", label: ollama ? "Ollama" : "Ollama (not reachable)", disabled: !ollama },
-                { value: "claude", label: claude ? "Claude" : "Claude (not ready)", disabled: !claude },
-              ]}
-            />
-            {analyze === "claude" && (
-              <p className="mt-2 text-fg-3">The report is sent to Anthropic, including target names and addresses.</p>
+            {services.length > 0 ? (
+              <SegmentedControl
+                legend="AI analysis"
+                value={analyze}
+                onChange={setAnalyze}
+                options={[{ value: "none", label: "None" }, ...services.map(([id, row]) => ({ value: id, label: row.label }))]}
+              />
+            ) : (
+              <h2 className="type-heading">AI analysis</h2>
             )}
+            <p className="mt-2 text-fg-3">
+              {analyze !== "none" ? (
+                `The report is sent to ${status?.llm[analyze]?.label}, including target names and addresses.`
+              ) : (
+                <>
+                  {!status && !statusError && "Checking AI services…"}
+                  {status && !services.length && "No AI service is ready yet. "}
+                  {(status || statusError) && (
+                    <Link to="/settings" className="text-accent underline underline-offset-4">
+                      {services.length ? "Add another AI service" : "Add an AI key"}
+                    </Link>
+                  )}
+                </>
+              )}
+            </p>
           </div>
         )}
 
@@ -232,7 +281,7 @@ function LaunchForm() {
         )}
         {error && <Notice tone="critical">{error}</Notice>}
 
-        <Button type="submit" variant="primary" busy={busy} disabled={peopleMissing} className="min-h-11 px-5">
+        <Button type="submit" variant="primary" busy={busy} disabled={peopleMissing} className="min-h-12 px-6 text-base">
           Start investigation
         </Button>
       </form>
@@ -256,7 +305,7 @@ function Field({
   return (
     <div>
       <div className="mb-1.5 flex justify-between gap-3">
-        <label htmlFor={id} className="font-medium">
+        <label htmlFor={id} className="type-heading">
           {label}
         </label>
         {hint && <span className="text-fg-3">{hint}</span>}
@@ -316,7 +365,7 @@ function EmailInput({ value, onChange, error }: { value: string; onChange: (valu
         />
       </Field>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-line-strong bg-raised px-3 transition-colors hover:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-accent">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-line-strong px-4 font-medium transition-colors hover:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-accent">
           <FileUp className="size-4" aria-hidden />
           Choose .eml file
           <input
@@ -348,7 +397,7 @@ function Recent() {
 
   return (
     <Section
-      title="Recent dossiers"
+      title="Dossiers"
       count={runs?.length || undefined}
       actions={
         runs?.length ? (
@@ -359,27 +408,31 @@ function Recent() {
       }
     >
       {runsError && <Notice tone="critical">{runsError}</Notice>}
-      {!runs && !runsError && <div className="h-32 animate-pulse rounded-lg bg-surface" role="status" aria-label="Loading dossiers" />}
+      {!runs && !runsError && <div className="h-32 animate-pulse bg-raised/60" role="status" aria-label="Loading dossiers" />}
       {runs?.length === 0 && <EmptyState title="No dossiers yet" body="Finished investigations are listed here." />}
       {runs && runs.length > 0 && (
         <Card>
-          <ul className="max-h-[36rem] divide-y divide-line overflow-y-auto">
+          <ul className="divide-y divide-line">
             {runs.map((run) => {
               const failed = run.collectors.filter((row) => row.status === "error").length;
               return (
-                <li key={run.run_id} className="relative flex items-center gap-2 py-1 pr-2 transition-colors hover:bg-raised">
-                  <div className="min-w-0 flex-1 px-4 py-2">
-                    <Link
-                      to={`/runs/${run.run_id}`}
-                      className="block truncate font-medium after:absolute after:inset-0 -outline-offset-2"
-                    >
-                      {runLabel(run)}
-                    </Link>
-                    <p className="text-fg-3">
-                      {modeLabel(run.mode)}, {formatDateTime(run.started_at) || run.run_id}
-                    </p>
-                    {failed > 0 && <p className="text-xs text-fg-3">{plural(failed, "source")} failed</p>}
-                  </div>
+                <li
+                  key={run.run_id}
+                  className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-1.5 transition-colors has-[a:hover]:text-accent md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]"
+                >
+                  <Link
+                    to={`/runs/${run.run_id}`}
+                    className="truncate text-base font-semibold after:absolute after:inset-0 -outline-offset-2"
+                  >
+                    {runLabel(run)}
+                  </Link>
+                  <span className="text-fg-2 max-md:order-1">{modeLabel(run.mode)}</span>
+                  <span className="tabular-nums text-fg-2 max-md:order-1 max-md:col-start-1">
+                    {formatDateTime(run.started_at) || run.run_id}
+                  </span>
+                  <span className="max-md:order-1 max-md:col-start-1">
+                    {failed > 0 && <Badge tone="warning">{plural(failed, "source")} failed</Badge>}
+                  </span>
                   <IconButton
                     icon={Trash2}
                     label={`Delete ${runLabel(run)}`}

@@ -4,14 +4,14 @@ import { LoaderCircle, type LucideIcon } from "lucide-react";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent font-medium text-on-accent hover:bg-accent-hover",
-  secondary: "border border-line-strong bg-raised text-fg hover:bg-hover",
+  primary: "bg-accent font-semibold text-on-accent hover:bg-accent-hover",
+  secondary: "border border-line-strong text-fg hover:border-fg hover:bg-raised",
   ghost: "text-fg-2 hover:bg-hover hover:text-fg",
-  danger: "bg-critical font-medium text-on-accent hover:brightness-110",
+  danger: "bg-critical font-semibold text-canvas hover:brightness-110",
 };
 
 export function buttonClass(variant: Variant = "secondary", extra = ""): string {
-  return `inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${extra}`;
+  return `inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${extra}`;
 }
 
 export function Button({
@@ -46,7 +46,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-hover hover:text-fg ${className}`}
+      className={`inline-flex size-10 shrink-0 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-hover hover:text-fg ${className}`}
       {...rest}
     >
       <Icon className="size-4" aria-hidden />

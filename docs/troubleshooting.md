@@ -26,6 +26,8 @@ Then open `http://<that machine's IP address>:8741`. If it still times out, chec
 
 ## AI analysis
 
+**An AI service is missing from the choices.** Open **Settings** and choose the service. It needs both a key and a model. **Test connection** says whether the key was accepted.
+
 **Ollama will not connect.** For a local server, check that `ollama serve` is running and that `OLLAMA_BASE_URL` points to it. For Ollama Cloud, use `https://ollama.com` and set `OLLAMA_API_KEY`.
 
 **Ollama returned 404.** The model name does not exist on that server. Cloud and local model names differ. The cloud list is at `https://ollama.com/api/tags`.

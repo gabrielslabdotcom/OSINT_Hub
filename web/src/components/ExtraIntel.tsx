@@ -8,7 +8,7 @@ import { DataTable } from "./ui/DataTable";
 export function VirusTotalSummary({ vt }: { vt: VtDomain }) {
   return (
     <Section title="VirusTotal">
-      <Card className="p-4">
+      <Card className="py-4">
         <dl className="flex flex-wrap gap-x-8 gap-y-3">
           <Verdict label="Malicious" value={vt.malicious} className={vt.malicious ? "text-critical" : ""} />
           <Verdict label="Suspicious" value={vt.suspicious} className={vt.suspicious ? "text-warning" : ""} />

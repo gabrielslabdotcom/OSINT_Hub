@@ -43,7 +43,7 @@ export function ConfirmDialog({
   return (
     <Modal open={open} onClose={close} label={title} className="max-w-md">
       <div className="p-5">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="type-heading">{title}</h2>
         <div className="mt-2 text-fg-2">{body}</div>
         {error && (
           <div className="mt-4">

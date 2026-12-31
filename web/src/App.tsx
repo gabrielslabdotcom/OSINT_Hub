@@ -4,6 +4,7 @@ import { HubProvider } from "./hooks/useHub";
 import { Dossier } from "./pages/Dossier";
 import { Launch } from "./pages/Launch";
 import { LiveJob } from "./pages/LiveJob";
+import { SettingsPage } from "./pages/Settings";
 
 export default function App() {
   return (
@@ -11,6 +12,7 @@ export default function App() {
       <Shell>
         <Routes>
           <Route path="/" element={<Launch />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/jobs/:jobId" element={<LiveJob />} />
           <Route path="/runs/:runId/ops" element={<OldWorklistLink />} />
           <Route path="/runs/:runId/:tab?" element={<Dossier />} />
